@@ -1,21 +1,110 @@
 // Regras de negócio puras (sem dependências) — testadas em scripts/test-regras.mjs
 
-export type StatusPessoal = 'fiz_bem' | 'parcial' | 'nao_fiz'
+export type StatusPessoal =
+  | 'fiz_bem' | 'com_esforco' | 'com_atraso' | 'com_ajuda' | 'parcial'
+  | 'nao_fiz' // usado no caminho "não realizada" e em registros antigos
 export type Resultado = 'feito' | 'nao_feito'
-export type MotivoNaoFeito = 'falta_tempo' | 'sem_disposicao' | 'mudou_plano'
-export const MOTIVO_ROTULO: Record<MotivoNaoFeito, string> = { falta_tempo: '🕐 Faltou tempo', sem_disposicao: '😓 Sem disposição', mudou_plano: '🔄 Mudou o plano' }
-export const MOTIVO_PONTOS: Record<MotivoNaoFeito, number> = { falta_tempo: -5, sem_disposicao: -5, mudou_plano: -2 }
+export type MotivoNaoFeito =
+  | 'esqueci' | 'falta_disposicao' | 'tempo_insuficiente' | 'imprevisto' | 'mudanca_plano'
+  | 'falta_tempo' | 'sem_disposicao' | 'mudou_plano' // chaves legadas (registros antigos)
+
+/** Motivos oferecidos no modal de "não realizada". Chaves legadas ficam de fora da lista nova. */
+export const MOTIVOS_ATIVOS = ['esqueci', 'falta_disposicao', 'tempo_insuficiente', 'imprevisto', 'mudanca_plano'] as const
+export type MotivoNaoFeitoAtivo = typeof MOTIVOS_ATIVOS[number]
+
+export const MOTIVO_ROTULO: Record<MotivoNaoFeito, string> = {
+  esqueci: '🙈 Esqueci',
+  falta_disposicao: '😓 Sem disposição',
+  sem_disposicao: '😓 Sem disposição',
+  tempo_insuficiente: '🕐 Faltou tempo',
+  imprevisto: '⚡ Imprevisto ou saúde',
+  mudanca_plano: '🔄 Mudou o plano',
+  falta_tempo: '🕐 Faltou tempo',
+  mudou_plano: '🔄 Mudou o plano',
+}
+
+/** Pontos por chave. Chaves legadas mantêm a pontuação histórica. */
+export const MOTIVO_PONTOS: Record<MotivoNaoFeito, number> = {
+  esqueci: -5,
+  falta_disposicao: -4,
+  sem_disposicao: -5,
+  tempo_insuficiente: -3,
+  imprevisto: -1,
+  mudanca_plano: -2,
+  falta_tempo: -5,
+  mudou_plano: -2,
+}
+
+/** Slot visual da lista nova correspondente a uma chave (inclusive legada). */
+export const MOTIVO_SLOT_ATIVO: Record<MotivoNaoFeito, MotivoNaoFeitoAtivo> = {
+  esqueci: 'esqueci',
+  falta_disposicao: 'falta_disposicao',
+  sem_disposicao: 'falta_disposicao',
+  tempo_insuficiente: 'tempo_insuficiente',
+  imprevisto: 'imprevisto',
+  mudanca_plano: 'mudanca_plano',
+  falta_tempo: 'tempo_insuficiente',
+  mudou_plano: 'mudanca_plano',
+}
+
+export function motivoAtivo(m: MotivoNaoFeito | null | undefined): MotivoNaoFeitoAtivo | null {
+  return m ? MOTIVO_SLOT_ATIVO[m] : null
+}
+
+/** Se o usuário permanece no mesmo slot de um registro legado, persiste a chave antiga (pontos históricos). */
+export function motivoAPersistir(escolhido: MotivoNaoFeitoAtivo, atual?: MotivoNaoFeito | null): MotivoNaoFeito {
+  if (atual && MOTIVO_SLOT_ATIVO[atual] === escolhido) return atual
+  return escolhido
+}
+
+export function pontosMotivoExibido(k: MotivoNaoFeitoAtivo, atual?: MotivoNaoFeito | null): number {
+  if (atual && MOTIVO_SLOT_ATIVO[atual] === k) return MOTIVO_PONTOS[atual]
+  return MOTIVO_PONTOS[k]
+}
+
 export interface AtividadeBase { data: string; feito: boolean; status_pessoal: StatusPessoal | null; resultado?: Resultado | null; motivo_nao_feito?: MotivoNaoFeito | null }
 
 export const PONTOS_FEITO = 10
 export const BONUS_STATUS_POSITIVO = 5
+export const PONTOS_NAO_FEITO_PADRAO = -5
 
-export const STATUS_ROTULO: Record<StatusPessoal, string> = { fiz_bem: '😄 Fiz bem', parcial: '😐 Fiz parcialmente', nao_fiz: '😞 Não fiz' }
+/** Motivos oferecidos no modal de "como foi" quando a atividade foi feita. */
+export const STATUS_ATIVOS = ['fiz_bem', 'com_esforco', 'com_atraso', 'com_ajuda', 'parcial'] as const
+export type StatusFeitoAtivo = typeof STATUS_ATIVOS[number]
 
-/** Vermelho (não realizada) = -5 (faltou tempo / sem disposição) ou -2 (mudou o plano); senão 10 pts se feita + 5 se "fiz bem". Espelho da coluna gerada atividades.pontos. */
+export const STATUS_ROTULO: Record<StatusPessoal, string> = {
+  fiz_bem: '😄 Fiz bem',
+  com_esforco: '💪 Fiz com esforço',
+  com_atraso: '⏰ Fiz com atraso',
+  com_ajuda: '🙏 Fiz com ajuda',
+  parcial: '😐 Fiz parcialmente',
+  nao_fiz: '😞 Não fiz',
+}
+
+/** Pontuação total se a atividade foi feita. fiz_bem e parcial mantêm 15 e 10 (histórico). Fácil de reajustar as chaves novas. */
+export const STATUS_PONTOS_FEITO: Record<StatusFeitoAtivo, number> = {
+  fiz_bem: 15,
+  com_esforco: 13,
+  com_atraso: 12,
+  com_ajuda: 11,
+  parcial: 10,
+}
+
+export function eStatusFeitoAtivo(s: StatusPessoal | null | undefined): s is StatusFeitoAtivo {
+  return !!s && (STATUS_ATIVOS as readonly string[]).includes(s)
+}
+
+/** Vermelho usa MOTIVO_PONTOS; feito usa STATUS_PONTOS_FEITO. Espelho da coluna gerada atividades.pontos. */
 export function pontos(a: Pick<AtividadeBase, 'feito' | 'status_pessoal' | 'resultado' | 'motivo_nao_feito'>): number {
-  if (a.resultado === 'nao_feito') return a.motivo_nao_feito === 'mudou_plano' ? -2 : -5
-  return (a.feito ? PONTOS_FEITO : 0) + (a.status_pessoal === 'fiz_bem' ? BONUS_STATUS_POSITIVO : 0)
+  if (a.resultado === 'nao_feito') {
+    const mot = a.motivo_nao_feito
+    return mot && mot in MOTIVO_PONTOS ? MOTIVO_PONTOS[mot] : PONTOS_NAO_FEITO_PADRAO
+  }
+  if (a.feito) {
+    const s = a.status_pessoal
+    return s && eStatusFeitoAtivo(s) ? STATUS_PONTOS_FEITO[s] : PONTOS_FEITO
+  }
+  return a.status_pessoal === 'fiz_bem' ? BONUS_STATUS_POSITIVO : 0
 }
 
 /** Uma atividade está "checada" quando recebeu o status pessoal (feita ou não). */

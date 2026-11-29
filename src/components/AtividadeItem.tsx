@@ -2,7 +2,7 @@ import { SeletorCanal, type Canal } from './SeletorCanal'
 import { useEffect, useState } from 'react'
 import { Check, X, Trash2, ChevronDown } from 'lucide-react'
 import { api, type Atividade, type Grupo, type Membro } from '../api'
-import { STATUS_ROTULO, pontos, cabeNoDia, fmtDuracao, modoEdicao, podeMarcar, agoraNoFuso, podeEditarComum, naoCabemNaEdicao, naoCabem, podeMoverPara, fmtData, MOTIVO_ROTULO, MOTIVO_PONTOS, type MotivoNaoFeito, type StatusPessoal } from '../regras'
+import { STATUS_ROTULO, STATUS_ATIVOS, STATUS_PONTOS_FEITO, eStatusFeitoAtivo, pontos, cabeNoDia, fmtDuracao, modoEdicao, podeMarcar, agoraNoFuso, podeEditarComum, naoCabemNaEdicao, naoCabem, podeMoverPara, fmtData, MOTIVO_ROTULO, MOTIVOS_ATIVOS, motivoAtivo, motivoAPersistir, pontosMotivoExibido, type MotivoNaoFeito, type MotivoNaoFeitoAtivo, type StatusPessoal, type StatusFeitoAtivo } from '../regras'
 import { SeletorData } from './SeletorData'
 import { SeletorHora } from './SeletorHora'
 import { CalendarDays } from 'lucide-react'
@@ -97,26 +97,44 @@ export function AtividadeItem({ a, onMudou, editavel, podeExcluir, planejadoOutr
   const statusVis = fechando ? rasc.status : a.status_pessoal
   const resVis: Res = fechando ? rasc.res : (a.resultado ?? null)
   const motVis = fechando ? rasc.mot : (a.motivo_nao_feito ?? null)
-  const [motivoAberto, setMotivoAberto] = useState(false), [motivo, setMotivo] = useState(''), [motTipo, setMotTipo] = useState<MotivoNaoFeito | null>(null)
+  const [motivoAberto, setMotivoAberto] = useState(false), [motivo, setMotivo] = useState(''), [motTipo, setMotTipo] = useState<MotivoNaoFeitoAtivo | null>(null)
+  const [feitoAberto, setFeitoAberto] = useState(false), [feitoTipo, setFeitoTipo] = useState<StatusFeitoAtivo | null>(null)
   const fechar = () => {
-    if (rasc.res === 'nao_feito' && (!txt.trim() || !rasc.mot)) return setErro('Não realizada: escolha o motivo e escreva o comentário.')
+    if (rasc.res === 'nao_feito' && !rasc.mot) return setErro('Não realizada: escolha o motivo.')
+    if (rasc.res === 'feito' && !rasc.status) return setErro('Escolha como foi antes de fechar.')
     if (!rasc.status) return setErro('Escolha como foi antes de fechar.')
-    if (confirm('Fechar esta atividade? Depois ela fica só para leitura.')) salvar({ feito: rasc.feito, status_pessoal: rasc.status, status_texto: txt || null, resultado: rasc.res, motivo_nao_feito: rasc.res === 'nao_feito' ? rasc.mot : null })
+    if (confirm('Fechar esta atividade? Depois ela fica só para leitura.')) salvar({ feito: rasc.feito, status_pessoal: rasc.status, status_texto: txt.trim() || null, resultado: rasc.res, motivo_nao_feito: rasc.res === 'nao_feito' && rasc.mot ? motivoAPersistir(motivoAtivo(rasc.mot) ?? rasc.mot as MotivoNaoFeitoAtivo, a.motivo_nao_feito) : null })
   }
   const verde = () => {
     setMotivoAberto(false)
-    if (fechando) return setRasc(rasc.res === 'feito' ? { ...rasc, feito: false, res: null } : { ...rasc, feito: true, res: 'feito', mot: null })
-    salvar(a.feito && a.resultado !== 'nao_feito' ? { feito: false, resultado: null } : { feito: true, resultado: 'feito', motivo_nao_feito: null })
+    if (feitoVis && resVis !== 'nao_feito') {
+      setFeitoAberto(false)
+      if (fechando) return setRasc({ ...rasc, feito: false, res: null })
+      return salvar({ feito: false, resultado: null })
+    }
+    const atual = fechando ? rasc.status : a.status_pessoal
+    setMotivo(fechando ? txt : (a.status_texto || ''))
+    setFeitoTipo(eStatusFeitoAtivo(atual) ? atual : null)
+    setFeitoAberto(true)
+  }
+  const confirmarVerde = () => {
+    if (!feitoTipo) return setErro('Escolha como foi.')
+    const m = motivo.trim()
+    setFeitoAberto(false); setErro(''); setTxt(m)
+    if (fechando) return setRasc({ feito: true, status: feitoTipo, res: 'feito', mot: null })
+    salvar({ resultado: 'feito', feito: true, status_pessoal: feitoTipo, status_texto: m || null, motivo_nao_feito: null })
   }
   const vermelho = () => {
+    setFeitoAberto(false)
     if (resVis === 'nao_feito') { setMotivoAberto(false); return fechando ? setRasc({ ...rasc, res: null, mot: null }) : salvar({ resultado: null, motivo_nao_feito: null }) }
-    setMotivo(fechando ? txt : (a.status_texto || '')); setMotTipo(null); setMotivoAberto(true)
+    setMotivo(fechando ? txt : (a.status_texto || '')); setMotTipo(motivoAtivo(fechando ? rasc.mot : a.motivo_nao_feito)); setMotivoAberto(true)
   }
   const confirmarVermelho = () => {
-    const m = motivo.trim(); if (!motTipo || !m) return setErro('Escolha o motivo e escreva por que não foi realizada.')
+    if (!motTipo) return setErro('Escolha o motivo.')
+    const m = motivo.trim(); const persistido = motivoAPersistir(motTipo, a.motivo_nao_feito)
     setMotivoAberto(false); setErro(''); setTxt(m)
-    if (fechando) return setRasc({ feito: false, status: rasc.status ?? 'nao_fiz', res: 'nao_feito', mot: motTipo })
-    salvar({ resultado: 'nao_feito', motivo_nao_feito: motTipo, feito: false, status_texto: m, status_pessoal: a.status_pessoal ?? 'nao_fiz' })
+    if (fechando) return setRasc({ feito: false, status: rasc.status ?? 'nao_fiz', res: 'nao_feito', mot: persistido })
+    salvar({ resultado: 'nao_feito', motivo_nao_feito: persistido, feito: false, status_texto: m || null, status_pessoal: a.status_pessoal ?? 'nao_fiz' })
   }
   const salvarComentario = () => {
     if (!marcavel || livre || fechando) return
@@ -154,13 +172,21 @@ export function AtividadeItem({ a, onMudou, editavel, podeExcluir, planejadoOutr
           <ChevronDown size={20} className={`pointer-events-none text-slate-400 transition ${aberto ? 'rotate-180' : ''}`} />
         </button>
       </div>
+      {feitoAberto && <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+        <label className="lbl !text-emerald-700">Como foi? (obrigatório)</label>
+        <div className="grid grid-cols-2 gap-2">{STATUS_ATIVOS.map((k) => <button key={k} type="button" onClick={() => setFeitoTipo(k)}
+          className={`rounded-xl border px-2 py-2 text-xs ${feitoTipo === k ? 'border-emerald-600 bg-white text-emerald-700 font-semibold' : 'border-emerald-200'}`}>{STATUS_ROTULO[k]}<br />{STATUS_PONTOS_FEITO[k]} pts</button>)}</div>
+        <textarea className="inp" rows={2} autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Comentário (opcional)" />
+        <div className="flex gap-2"><button type="button" className="btn-sec flex-1 text-sm" onClick={() => setFeitoAberto(false)}>Cancelar</button>
+          <button type="button" className="btn flex-[2] text-sm !bg-emerald-600" disabled={!feitoTipo} onClick={confirmarVerde}>Confirmar feita</button></div>
+      </div>}
       {motivoAberto && <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 space-y-2">
         <label className="lbl !text-red-700">Por que não foi realizada? (obrigatório)</label>
-        <div className="grid grid-cols-3 gap-2">{(Object.keys(MOTIVO_ROTULO) as MotivoNaoFeito[]).map((k) => <button key={k} type="button" onClick={() => setMotTipo(k)}
-          className={`rounded-xl border px-2 py-2 text-xs ${motTipo === k ? 'border-red-600 bg-white text-red-700 font-semibold' : 'border-red-200'}`}>{MOTIVO_ROTULO[k]}<br />{MOTIVO_PONTOS[k]} pts</button>)}</div>
-        <textarea className="inp" rows={2} autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+        <div className="grid grid-cols-2 gap-2">{MOTIVOS_ATIVOS.map((k) => <button key={k} type="button" onClick={() => setMotTipo(k)}
+          className={`rounded-xl border px-2 py-2 text-xs ${motivoAtivo(motTipo) === k ? 'border-red-600 bg-white text-red-700 font-semibold' : 'border-red-200'}`}>{MOTIVO_ROTULO[k]}<br />{pontosMotivoExibido(k, motTipo ?? a.motivo_nao_feito)} pts</button>)}</div>
+        <textarea className="inp" rows={2} autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Comentário (opcional)" />
         <div className="flex gap-2"><button type="button" className="btn-sec flex-1 text-sm" onClick={() => setMotivoAberto(false)}>Cancelar</button>
-          <button type="button" className="btn flex-[2] text-sm !bg-red-600" disabled={!motivo.trim() || !motTipo} onClick={confirmarVermelho}>Confirmar não realizada</button></div>
+          <button type="button" className="btn flex-[2] text-sm !bg-red-600" disabled={!motTipo} onClick={confirmarVermelho}>Confirmar não realizada</button></div>
       </div>}
       {aberto && (
         <div className="mt-3 space-y-3">
@@ -187,18 +213,18 @@ export function AtividadeItem({ a, onMudou, editavel, podeExcluir, planejadoOutr
           </div>
           <div>
             <label className="lbl">{resVis === 'nao_feito' ? 'Por que não foi realizada?' : 'Como foi? (status pessoal)'}</label>
-            {resVis === 'nao_feito' ? <div className="grid grid-cols-3 gap-2">
-              {(Object.keys(MOTIVO_ROTULO) as MotivoNaoFeito[]).map((k) => (
-                <button key={k} disabled={!marcavel} onClick={() => fechando ? setRasc({ ...rasc, mot: k }) : salvar({ motivo_nao_feito: k })}
-                  className={`rounded-xl border px-2 py-2 text-xs ${motVis === k ? 'border-red-600 bg-red-50 text-red-700 font-semibold' : 'border-slate-200'}`}>{MOTIVO_ROTULO[k]} ({MOTIVO_PONTOS[k]})</button>))}
+            {resVis === 'nao_feito' ? <div className="grid grid-cols-2 gap-2">
+              {MOTIVOS_ATIVOS.map((k) => (
+                <button key={k} disabled={!marcavel} onClick={() => fechando ? setRasc({ ...rasc, mot: motivoAPersistir(k, a.motivo_nao_feito) }) : salvar({ motivo_nao_feito: motivoAPersistir(k, a.motivo_nao_feito) })}
+                  className={`rounded-xl border px-2 py-2 text-xs ${motivoAtivo(motVis) === k ? 'border-red-600 bg-red-50 text-red-700 font-semibold' : 'border-slate-200'}`}>{MOTIVO_ROTULO[k]} ({pontosMotivoExibido(k, motVis)})</button>))}
             </div> :
-            <div className="grid grid-cols-3 gap-2">
-              {(Object.keys(STATUS_ROTULO) as StatusPessoal[]).map((s) => (
-                <button key={s} disabled={!marcavel} onClick={() => { const f = s === 'nao_fiz' ? false : s === 'fiz_bem' ? true : feitoVis; const r: Res = f ? 'feito' : null; fechando ? setRasc({ ...rasc, feito: f, status: s, res: r }) : salvar({ status_pessoal: s, feito: f, resultado: r, status_texto: txt || null }) }}
-                  className={`rounded-xl border px-2 py-2 text-xs ${statusVis === s ? 'border-brand-600 bg-brand-50 text-brand-700 font-semibold' : 'border-slate-200'}`}>{STATUS_ROTULO[s]}</button>
+            <div className="grid grid-cols-2 gap-2">
+              {STATUS_ATIVOS.map((s) => (
+                <button key={s} disabled={!marcavel} onClick={() => { fechando ? setRasc({ ...rasc, feito: true, status: s, res: 'feito', mot: null }) : salvar({ status_pessoal: s, feito: true, resultado: 'feito', motivo_nao_feito: null, status_texto: txt || null }) }}
+                  className={`rounded-xl border px-2 py-2 text-xs ${statusVis === s ? 'border-emerald-600 bg-emerald-50 text-emerald-700 font-semibold' : 'border-slate-200'}`}>{STATUS_ROTULO[s]} ({STATUS_PONTOS_FEITO[s]})</button>
               ))}
             </div>}
-            <input className="inp mt-2" placeholder={resVis === 'nao_feito' ? 'Comentário (obrigatório)' : 'Comentário (opcional)'} value={txt} disabled={!marcavel} onChange={(e) => setTxt(e.target.value)} onBlur={salvarComentario} />
+            <input className="inp mt-2" placeholder="Comentário (opcional)" value={txt} disabled={!marcavel} onChange={(e) => setTxt(e.target.value)} onBlur={salvarComentario} />
           </div>
           {livre && <div className="flex gap-2 pt-1">
             <button type="button" className="btn-sec flex-1 text-sm" disabled={!alterado || gravando} onClick={cancelar}>Cancelar</button>

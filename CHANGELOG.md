@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 — 29/11/2026
+
+- Motivos do checklist reclassificados, com pontuação reequilibrada.
+
+  **Não realizada:** Esqueci −5, Sem disposição −4 (`falta_disposicao`), Faltou tempo −3, Imprevisto ou saúde −1, Mudou o plano −2.
+
+  **Foi feita:** Fiz bem 15, Fiz com esforço 13, Fiz com atraso 12, Fiz com ajuda 11, Fiz parcialmente 10.
+
+- Comentário livre opcional. Chaves legadas mantêm os pontos históricos (`falta_tempo` −5, `sem_disposicao` −5, `mudou_plano` −2, `fiz_bem` 15, `parcial` 10), para o ranking não mudar retroativamente.
+
 ## 1.1.0 — 27/11/2026
 
 - Aba **Avisos** na barra inferior, com contador de não lidos: checklist de dias anteriores não fechado, eventos órfãos na Google Agenda e erro de conexão com o Google (precisa reconectar).

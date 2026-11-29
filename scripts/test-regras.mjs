@@ -1,8 +1,8 @@
 // Teste rápido das regras de pontuação e bloqueio. Rode: npm test
 import assert from 'node:assert/strict'
-import { pontos, podeCriarEm, deveBloquear, datasComPendencia, rankingMensal, diaCompleto, dentroDaJanela, cabeNoDia, fmtDuracao, modoEdicao, alteracaoPermitida, podeMarcar, naoCabem, participantesFinais, podeEditarComum, podeAplicarEdicaoDetalhes, naoCabemNaEdicao, duracaoValida, ocorrencias, aGerar, encaixar, limiteRec, podeMoverPara, somaAnos } from '../node_modules/.tmp/teste/regras.js'
+import { pontos, podeCriarEm, deveBloquear, datasComPendencia, rankingMensal, diaCompleto, dentroDaJanela, cabeNoDia, fmtDuracao, modoEdicao, alteracaoPermitida, podeMarcar, naoCabem, participantesFinais, podeEditarComum, podeAplicarEdicaoDetalhes, naoCabemNaEdicao, duracaoValida, ocorrencias, aGerar, encaixar, limiteRec, podeMoverPara, somaAnos, motivoAPersistir, motivoAtivo, pontosMotivoExibido, eStatusFeitoAtivo, STATUS_PONTOS_FEITO } from '../node_modules/.tmp/teste/regras.js'
 
-const A = (data, feito, status, user_id = 'alex') => ({ data, feito, status_pessoal: status, user_id })
+const A = (data, feito, status, user_id = 'bruno') => ({ data, feito, status_pessoal: status, user_id })
 let n = 0; const t = (nome, fn) => { fn(); n++; console.log('✔', nome) }
 
 t('pontuação', () => {
@@ -10,6 +10,59 @@ t('pontuação', () => {
   assert.equal(pontos(A('', true, 'parcial')), 10)
   assert.equal(pontos(A('', false, 'nao_fiz')), 0)
   assert.equal(pontos(A('', false, null)), 0)
+})
+t('pontuação não realizada (motivos atuais e legados)', () => {
+  const N = (mot) => ({ data: '', feito: false, status_pessoal: 'nao_fiz', resultado: 'nao_feito', motivo_nao_feito: mot })
+  assert.equal(pontos(N('esqueci')), -5)
+  assert.equal(pontos(N('falta_disposicao')), -4)
+  assert.equal(pontos(N('sem_disposicao')), -5) // legado: permanece -5
+  assert.equal(pontos(N('tempo_insuficiente')), -3)
+  assert.equal(pontos(N('imprevisto')), -1)
+  assert.equal(pontos(N('mudanca_plano')), -2)
+  assert.equal(pontos(N('falta_tempo')), -5) // legado: permanece -5
+  assert.equal(pontos(N('mudou_plano')), -2) // legado: permanece -2
+  assert.equal(pontos(N(null)), -5)
+})
+t('motivoAPersistir preserva chave legada no mesmo slot', () => {
+  assert.equal(motivoAPersistir('tempo_insuficiente', 'falta_tempo'), 'falta_tempo')
+  assert.equal(motivoAPersistir('mudanca_plano', 'mudou_plano'), 'mudou_plano')
+  assert.equal(motivoAPersistir('falta_disposicao', 'sem_disposicao'), 'sem_disposicao')
+  assert.equal(motivoAPersistir('esqueci', 'falta_tempo'), 'esqueci')
+  assert.equal(motivoAPersistir('tempo_insuficiente', null), 'tempo_insuficiente')
+  assert.equal(motivoAPersistir('falta_disposicao', null), 'falta_disposicao')
+  assert.equal(motivoAtivo('falta_tempo'), 'tempo_insuficiente')
+  assert.equal(motivoAtivo('mudou_plano'), 'mudanca_plano')
+  assert.equal(motivoAtivo('sem_disposicao'), 'falta_disposicao')
+  assert.equal(pontosMotivoExibido('tempo_insuficiente', 'falta_tempo'), -5)
+  assert.equal(pontosMotivoExibido('tempo_insuficiente', null), -3)
+  assert.equal(pontosMotivoExibido('mudanca_plano', 'mudou_plano'), -2)
+  assert.equal(pontosMotivoExibido('mudanca_plano', null), -2)
+  assert.equal(pontosMotivoExibido('falta_disposicao', 'sem_disposicao'), -5)
+  assert.equal(pontosMotivoExibido('falta_disposicao', null), -4)
+})
+t('pontuação feita (motivos atuais e legados)', () => {
+  const F = (status, extra = {}) => ({ data: '', feito: true, status_pessoal: status, resultado: 'feito', ...extra })
+  assert.equal(pontos(F('fiz_bem')), 15)
+  assert.equal(pontos(F('com_esforco')), 13)
+  assert.equal(pontos(F('com_atraso')), 12)
+  assert.equal(pontos(F('com_ajuda')), 11)
+  assert.equal(pontos(F('parcial')), 10)
+  assert.equal(pontos(F(null)), 10) // feito sem status: permanece 10
+  assert.equal(pontos(F('nao_fiz')), 10) // combinação rara legada: feito + não fiz = 10
+  assert.equal(pontos({ data: '', feito: false, status_pessoal: 'fiz_bem' }), 5) // fórmula antiga, sem resultado
+  assert.equal(pontos({ data: '', feito: false, status_pessoal: 'parcial' }), 0)
+  assert.equal(eStatusFeitoAtivo('fiz_bem'), true)
+  assert.equal(eStatusFeitoAtivo('nao_fiz'), false)
+  assert.equal(STATUS_PONTOS_FEITO.fiz_bem, 15)
+  assert.equal(STATUS_PONTOS_FEITO.parcial, 10)
+})
+t('ranking mensal inclui não realizada sem reescrever pontos legados', () => {
+  const r = rankingMensal([
+    { data: '2026-11-01', feito: false, status_pessoal: 'nao_fiz', resultado: 'nao_feito', motivo_nao_feito: 'mudou_plano', user_id: 'bruno' },
+    { data: '2026-11-02', feito: false, status_pessoal: 'nao_fiz', resultado: 'nao_feito', motivo_nao_feito: 'falta_tempo', user_id: 'bruno' },
+    { data: '2026-11-03', feito: true, status_pessoal: 'parcial', user_id: 'bruno' },
+  ], '2026-11')
+  assert.deepEqual(r.map((x) => [x.user_id, x.pontos]), [['bruno', 3]]) // -2 + -5 + 10
 })
 t('dia completo', () => {
   assert.equal(diaCompleto([A('2026-10-30', true, 'fiz_bem'), A('2026-10-30', false, 'nao_fiz')], '2026-10-30'), true)
@@ -45,8 +98,8 @@ t('janela do dia', () => {
   assert.equal(dentroDaJanela('23:00', '06:00', 16), false)
 })
 t('ranking mensal', () => {
-  const r = rankingMensal([A('2026-10-01', true, 'fiz_bem', 'maria'), A('2026-10-02', true, 'parcial', 'alex'), A('2026-11-01', true, 'fiz_bem', 'alex')], '2026-10')
-  assert.deepEqual(r.map((x) => [x.user_id, x.pontos]), [['maria', 15], ['alex', 10]])
+  const r = rankingMensal([A('2026-10-01', true, 'fiz_bem', 'dani'), A('2026-10-02', true, 'parcial', 'bruno'), A('2026-11-01', true, 'fiz_bem', 'bruno')], '2026-10')
+  assert.deepEqual(r.map((x) => [x.user_id, x.pontos]), [['dani', 15], ['bruno', 10]])
 })
 t('limite de tempo previsto no dia', () => {
   assert.equal(cabeNoDia(0, 30, 16).ok, true)
@@ -81,8 +134,8 @@ t('dias passados: checklist ajustável, detalhes só leitura', () => {
   assert.equal(alteracaoPermitida(A(H, false, 'parcial'), { titulo: 'x' }, H), true)
 })
 t('atividades compartilhadas', () => {
-  const ps = [{ user_id: 'b', nome: 'Alex', horas_dia: 16 }, { user_id: 'd', nome: 'Maria', horas_dia: 2 }]
-  assert.deepEqual(naoCabem(ps, { b: 60, d: 100 }, 30), [{ user_id: 'd', nome: 'Maria', restante: 20 }])
+  const ps = [{ user_id: 'b', nome: 'Bruno', horas_dia: 16 }, { user_id: 'd', nome: 'Dani', horas_dia: 2 }]
+  assert.deepEqual(naoCabem(ps, { b: 60, d: 100 }, 30), [{ user_id: 'd', nome: 'Dani', restante: 20 }])
   assert.deepEqual(naoCabem(ps, {}, 30), [])
   assert.deepEqual(participantesFinais('b', ['b', 'd', 'k'], ['d'], false), ['b', 'd'])
   assert.deepEqual(participantesFinais('b', ['b', 'd', 'k'], [], true), ['b', 'd', 'k'])
@@ -94,21 +147,21 @@ t('atividades compartilhadas', () => {
 })
 t('participante não-criador edita Só esta e Esta e as próximas', () => {
   const H = '2026-11-11'
-  // Caso Alex: Academia criada pela Maria (criador 'maria'), Alex é participante
-  const academia = { grupo_id: 'g1', user_id: 'alex', recorrencia_id: 'rec1', data: H }
-  assert.equal(podeAplicarEdicaoDetalhes(academia, 'maria', 'so', H), true)
-  assert.equal(podeAplicarEdicaoDetalhes(academia, 'maria', 'prox', H), true) // esta e as próximas (1h)
-  assert.equal(podeAplicarEdicaoDetalhes({ ...academia, data: '2026-11-10' }, 'maria', 'so', H), false) // passado
-  assert.equal(podeAplicarEdicaoDetalhes({ ...academia, recorrencia_id: null }, 'maria', 'prox', H), false) // sem série
+  // Caso Bruno: Academia criada pela Daniela (criador 'dani'), Bruno é participante
+  const academia = { grupo_id: 'g1', user_id: 'bruno', recorrencia_id: 'rec1', data: H }
+  assert.equal(podeAplicarEdicaoDetalhes(academia, 'dani', 'so', H), true)
+  assert.equal(podeAplicarEdicaoDetalhes(academia, 'dani', 'prox', H), true) // esta e as próximas (1h)
+  assert.equal(podeAplicarEdicaoDetalhes({ ...academia, data: '2026-11-10' }, 'dani', 'so', H), false) // passado
+  assert.equal(podeAplicarEdicaoDetalhes({ ...academia, recorrencia_id: null }, 'dani', 'prox', H), false) // sem série
   assert.equal(podeAplicarEdicaoDetalhes(academia, null, 'so', H), false) // grupo não carregado
-  assert.equal(podeAplicarEdicaoDetalhes({ grupo_id: null, user_id: 'alex', recorrencia_id: 'r', data: H }, null, 'prox', H), true)
+  assert.equal(podeAplicarEdicaoDetalhes({ grupo_id: null, user_id: 'bruno', recorrencia_id: 'r', data: H }, null, 'prox', H), true)
 })
 t('editar duração de compartilhada', () => {
-  const ps = [{ user_id: 'b', nome: 'Alex', horas_dia: 16 }, { user_id: 'd', nome: 'Maria', horas_dia: 2 }]
+  const ps = [{ user_id: 'b', nome: 'Bruno', horas_dia: 16 }, { user_id: 'd', nome: 'Dani', horas_dia: 2 }]
   const copias = [{ user_id: 'b', duracao_min: 30 }, { user_id: 'd', duracao_min: 30 }]
   assert.deepEqual(naoCabemNaEdicao(copias, ps, { b: 100, d: 110 }, 30), [])            // mesma duração continua cabendo
-  assert.deepEqual(naoCabemNaEdicao(copias, ps, { b: 100, d: 110 }, 60), [{ user_id: 'd', nome: 'Maria', restante: 40 }])
-  assert.deepEqual(naoCabemNaEdicao([{ user_id: 'b', duracao_min: 30 }], ps, { b: 100, d: 120 }, 60), []) // Maria não participa
+  assert.deepEqual(naoCabemNaEdicao(copias, ps, { b: 100, d: 110 }, 60), [{ user_id: 'd', nome: 'Dani', restante: 40 }])
+  assert.deepEqual(naoCabemNaEdicao([{ user_id: 'b', duracao_min: 30 }], ps, { b: 100, d: 120 }, 60), []) // Dani não participa
 })
 t('duração mínima de 1 min', () => {
   assert.equal(duracaoValida(1), true); assert.equal(duracaoValida(0), false); assert.equal(duracaoValida(1440), true); assert.equal(duracaoValida(1441), false)

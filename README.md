@@ -64,7 +64,7 @@ O administrador também gerencia as **categorias** da família (nome, emoji, cor
 
 Cada atividade tem título, data, horário, duração, categoria (e subcategoria), observação e canal de lembrete. **Não é possível criar atividade no passado.** O checklist, no entanto, pode ser preenchido ou corrigido no dia de hoje e em **dias já passados**.
 
-Para o checklist, “checada” significa que a pessoa escolheu um **status pessoal** (não basta o visto de feito). No fim do dia, o que ainda estiver pendente gera os lembretes de fechamento; o app **não trava** o uso. Cada dia anterior ainda sem checklist fechado aparece como aviso na aba **Avisos**, com um atalho que abre aquele dia.
+Para o checklist, “checada” significa que a pessoa escolheu um motivo: **como foi** (se fez) ou **por que não foi realizada**. O comentário livre é opcional. No fim do dia, o que ainda estiver pendente gera os lembretes de fechamento; o app **não trava** o uso. Cada dia anterior ainda sem checklist fechado aparece como aviso na aba **Avisos**, com um atalho que abre aquele dia.
 
 ## Recorrências
 
@@ -87,14 +87,29 @@ Regras de edição, como o código faz hoje:
 
 ## Pontuação e ranking
 
-A pontuação de cada atividade, aplicada quando a pessoa preenche o checklist:
+A pontuação de cada atividade, aplicada quando a pessoa preenche o checklist (coluna gerada `atividades.pontos`, espelhada em `src/regras.ts`):
 
-| Situação | Pontos |
-|---|---|
-| Feito | **+10** |
-| Feito e ainda marcou “fiz bem” | **+15** no total (+10 e +5) |
-| Não feito, motivo “faltou tempo” ou “sem disposição” | **−5** |
-| Não feito, motivo “mudei o plano” | **−2** |
+**Não realizada**
+
+| Motivo | Chave | Pontos |
+|---|---|---:|
+| 🙈 Esqueci | `esqueci` | −5 |
+| 😓 Sem disposição | `falta_disposicao` | −4 |
+| 🕐 Faltou tempo | `tempo_insuficiente` | −3 |
+| ⚡ Imprevisto ou saúde | `imprevisto` | −1 |
+| 🔄 Mudou o plano | `mudanca_plano` | −2 |
+
+**Foi feita**
+
+| Motivo | Chave | Pontos |
+|---|---|---:|
+| 😄 Fiz bem | `fiz_bem` | 15 |
+| 💪 Fiz com esforço | `com_esforco` | 13 |
+| ⏰ Fiz com atraso | `com_atraso` | 12 |
+| 🙏 Fiz com ajuda | `com_ajuda` | 11 |
+| 😐 Fiz parcialmente | `parcial` | 10 |
+
+Registros antigos com as chaves anteriores **mantêm os pontos da época**, para o ranking não mudar retroativamente: `falta_tempo` −5, `sem_disposicao` −5 (a opção nova “Sem disposição” usa `falta_disposicao` −4), `mudou_plano` −2, `fiz_bem` 15 e `parcial` 10. Se a pessoa reabre um registro legado e fica no mesmo slot, a chave antiga é preservada.
 
 O ranking do mês (e a tela do mês) usa essa pontuação, calculada no servidor (`ranking_mensal`). Só entra quem é da mesma família.
 
@@ -117,6 +132,12 @@ A sincronização roda ao **abrir o app**, ao **voltar para a aba**, **alguns se
 
 
 ## Novidades
+
+### v1.2.0 (29/11/2026)
+
+- Motivos do checklist reclassificados, com pontuação reequilibrada: 5 opções quando **não foi realizada** e 5 quando **foi feita** (veja a tabela em *Pontuação e ranking*).
+- O comentário livre passa a ser opcional; o motivo escolhido já explica o porquê.
+- Chaves antigas e seus pontos históricos são preservados (a opção nova “Sem disposição” usa `falta_disposicao` −4, distinta da legada `sem_disposicao` −5).
 
 ### v1.1.0 (27/11/2026)
 
