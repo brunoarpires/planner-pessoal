@@ -14,6 +14,14 @@ O código está aberto (licença MIT) para quem quiser rodar no próprio ambient
 |---|---|---|
 | ![Avisos](docs/screenshots/desktop-avisos.png) | ![Motivo](docs/screenshots/desktop-motivo-checklist.png) | ![Dia no celular](docs/screenshots/mobile-dia-checklist.png) |
 
+| Por que não foi realizada | Atividade compartilhada | Edição compartilhada |
+|---|---|---|
+| ![Não feita](docs/screenshots/desktop-motivo-nao-feito.png) | ![Compartilhada](docs/screenshots/desktop-compartilhada.png) | ![Edição](docs/screenshots/desktop-edicao-compartilhada.png) |
+
+| Ajustes (Meu dia) | Google Agenda | Pontos por dia no mês |
+|---|---|---|
+| ![Ajustes](docs/screenshots/desktop-ajustes.png) | ![Google](docs/screenshots/desktop-ajustes-google.png) | ![Mês](docs/screenshots/desktop-mes.png) |
+
 Mais telas (incluindo versões para celular) em [`docs/screenshots/`](docs/screenshots).
 
 O app é um PWA (React + TypeScript + Vite + Tailwind) com **Supabase** (Auth, Postgres com Row Level Security e Edge Functions). Diferente do app de finanças, **não há modo 100% offline**: é preciso entrar com a conta.
