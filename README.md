@@ -10,6 +10,10 @@ O código está aberto (licença MIT) para quem quiser rodar no próprio ambient
 |---|---|---|
 | ![Dia](docs/screenshots/desktop-dia-checklist.png) | ![Recorrência](docs/screenshots/desktop-recorrencia.png) | ![Mês](docs/screenshots/mobile-mes-ranking.png) |
 
+| Avisos | Como foi a atividade | Dia (celular) |
+|---|---|---|
+| ![Avisos](docs/screenshots/desktop-avisos.png) | ![Motivo](docs/screenshots/desktop-motivo-checklist.png) | ![Dia no celular](docs/screenshots/mobile-dia-checklist.png) |
+
 Mais telas (incluindo versões para celular) em [`docs/screenshots/`](docs/screenshots).
 
 O app é um PWA (React + TypeScript + Vite + Tailwind) com **Supabase** (Auth, Postgres com Row Level Security e Edge Functions). Diferente do app de finanças, **não há modo 100% offline**: é preciso entrar com a conta.
