@@ -2,6 +2,10 @@
 // com o refresh token guardado de forma privada — não precisa reconectar.
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import {
+  mensagemErroDesconectar, mensagemRemocaoParcial, particionarEmLotes, janelasDeVarredura, ErroDesconectar,
+  TAMANHO_LOTE_DESCONECTAR, DIAS_VARREDURA_DESCONECTAR, TAMANHO_JANELA_VARREDURA,
+} from './google-desconectar'
 
 export const ESCOPO = 'https://www.googleapis.com/auth/calendar.events'
 const opcoes = () => ({ scopes: ESCOPO, redirectTo: location.origin + '/', queryParams: { access_type: 'offline', prompt: 'consent' } })
@@ -43,8 +47,10 @@ export async function statusGoogle(): Promise<StatusGoogle> {
 }
 export interface ResultadoDesconectar {
   acao: 'desconectar'
+  etapa?: 'listar' | 'remover' | 'finalizar'
   manterEventos: boolean
   desconectado: boolean
+  ids?: string[]
   encontrados?: number
   removidos?: number
   erros?: number
@@ -53,28 +59,113 @@ export interface ResultadoDesconectar {
   erro?: string
 }
 
+export type ProgressoDesconectar = { fase: 'localizando' | 'removendo' | 'finalizando'; feitos: number; total: number; janela?: number; janelas?: number }
+
 /**
- * Desconecta a Agenda. Com removerEventos, a Edge Function apaga só os eventos
- * criados pelo Planner (marca plannerId / ids guardados) e só então remove o token.
+ * Desconecta a Agenda. Com removerEventos, o app primeiro lista os eventos do
+ * Planner, apaga em lotes (com progresso) e só então remove o token.
  * Sem remover, equivale ao comportamento antigo (eventos ficam na Agenda).
  */
-export async function desconectarGoogle(opts: { removerEventos?: boolean } = {}): Promise<ResultadoDesconectar> {
+export async function desconectarGoogle(opts: {
+  removerEventos?: boolean
+  onProgresso?: (p: ProgressoDesconectar) => void
+  idsPendentes?: string[]
+  jaRemovidos?: number
+} = {}): Promise<ResultadoDesconectar> {
   const removerEventos = opts.removerEventos !== false
   if (!removerEventos) {
     const { error } = await supabase.rpc('desconectar_google')
     if (error) throw new Error(error.message)
     return { acao: 'desconectar', manterEventos: true, desconectado: true }
   }
-  const { data, error } = await supabase.functions.invoke('google-sync', { body: { acao: 'desconectar' } })
-  if (error) throw new Error(error.message)
-  if (data && data.ok === false && data.erro) throw new Error(String(data.erro))
-  const r = data?.resultado as ResultadoDesconectar | undefined
-  if (!r) throw new Error('Resposta inválida da sincronização.')
-  if (r.acao !== 'desconectar') {
-    throw new Error('A remoção dos eventos na Agenda ainda não está publicada no servidor. Publique a função google-sync desta versão primeiro. A conta não foi desconectada.')
+  return desconectarRemovendoEmLotes(opts)
+}
+
+async function chamarDesconectar(corpo: Record<string, unknown>, ctx: { removidos?: number; total?: number } = {}): Promise<ResultadoDesconectar> {
+  try {
+    const { data, error } = await supabase.functions.invoke('google-sync', { body: { acao: 'desconectar', ...corpo } })
+    if (error) throw new Error(error.message)
+    if (data && data.ok === false && data.erro) throw new Error(String(data.erro))
+    const r = data?.resultado as ResultadoDesconectar | undefined
+    if (!r) throw new Error('Resposta inválida da sincronização.')
+    if (r.acao !== 'desconectar') {
+      throw new Error('A remoção dos eventos na Agenda ainda não está publicada no servidor. Publique a função google-sync desta versão primeiro. A conta não foi desconectada.')
+    }
+    if (r.erro && !r.desconectado && r.etapa !== 'remover') throw new Error(String(r.erro))
+    return r
+  } catch (e) {
+    throw new Error(mensagemErroDesconectar((e as Error).message, ctx))
   }
-  if (r.erro && !r.desconectado) throw new Error(String(r.erro))
-  return r
+}
+
+async function desconectarRemovendoEmLotes(opts: {
+  onProgresso?: (p: ProgressoDesconectar) => void
+  idsPendentes?: string[]
+  jaRemovidos?: number
+}): Promise<ResultadoDesconectar> {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+  let ids: string[]
+  let removidos = opts.jaRemovidos ?? 0
+  if (opts.idsPendentes && opts.idsPendentes.length > 0) {
+    ids = [...new Set(opts.idsPendentes)]
+  } else {
+    const janelas = janelasDeVarredura(hoje, DIAS_VARREDURA_DESCONECTAR, DIAS_VARREDURA_DESCONECTAR, TAMANHO_JANELA_VARREDURA)
+    const juntos = new Set<string>()
+    for (let i = 0; i < janelas.length; i++) {
+      opts.onProgresso?.({ fase: 'localizando', feitos: 0, total: 0, janela: i + 1, janelas: janelas.length })
+      const r = await chamarDesconectar({ etapa: 'listar', inicio: janelas[i].inicio, termino: janelas[i].termino })
+      for (const id of r.ids ?? []) juntos.add(id)
+    }
+    ids = [...juntos]
+    removidos = 0
+  }
+
+  const total = ids.length + removidos
+  if (ids.length === 0) {
+    opts.onProgresso?.({ fase: 'finalizando', feitos: removidos, total: removidos })
+    const fim = await chamarDesconectar({ etapa: 'finalizar' }, { removidos, total: total || removidos })
+    if (fim.erro && !fim.desconectado) throw new Error(mensagemErroDesconectar(String(fim.erro), { removidos, total }))
+    return { ...fim, encontrados: total, removidos }
+  }
+
+  let erros = 0
+  const falhas: Array<{ id: string; titulo: string; erro: string }> = []
+  const lotes = particionarEmLotes(ids, TAMANHO_LOTE_DESCONECTAR)
+  for (let i = 0; i < lotes.length; i++) {
+    const lote = lotes[i]
+    const pendentesApos = () => lotes.slice(i).flat()
+    opts.onProgresso?.({ fase: 'removendo', feitos: removidos, total })
+    try {
+      const r = await chamarDesconectar({ etapa: 'remover', ids: lote }, { removidos, total })
+      removidos += r.removidos ?? 0
+      erros += r.erros ?? 0
+      if (r.falhas) falhas.push(...r.falhas)
+      if (r.erro && (r.erros ?? 0) > 0) {
+        const falharam = new Set((r.falhas ?? []).map((f) => f.id))
+        const resto = [...lote.filter((id) => falharam.has(id)), ...lotes.slice(i + 1).flat()]
+        opts.onProgresso?.({ fase: 'removendo', feitos: removidos, total })
+        throw new ErroDesconectar(mensagemErroDesconectar(String(r.erro), { removidos, total }), { removidos, total, idsPendentes: resto })
+      }
+    } catch (e) {
+      if (e instanceof ErroDesconectar) throw e
+      throw new ErroDesconectar(mensagemErroDesconectar((e as Error).message, { removidos, total }), {
+        removidos,
+        total,
+        idsPendentes: pendentesApos(),
+      })
+    }
+  }
+
+  opts.onProgresso?.({ fase: 'finalizando', feitos: removidos, total })
+  if (erros) throw new ErroDesconectar(mensagemRemocaoParcial(removidos, erros, total), { removidos, total, idsPendentes: falhas.map((f) => f.id) })
+  try {
+    const fim = await chamarDesconectar({ etapa: 'finalizar' }, { removidos, total })
+    if (fim.erro && !fim.desconectado) throw new Error(mensagemErroDesconectar(String(fim.erro), { removidos, total }))
+    return { ...fim, encontrados: total, removidos, erros: 0, falhas }
+  } catch (e) {
+    if (e instanceof ErroDesconectar) throw e
+    throw new ErroDesconectar(mensagemErroDesconectar((e as Error).message, { removidos, total }), { removidos, total, idsPendentes: [] })
+  }
 }
 
 

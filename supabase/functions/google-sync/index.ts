@@ -1,9 +1,12 @@
-// Edge Function (Deno) google-sync v12: sincroniza o Google Agenda de cada pessoa usando o refresh token guardado no servidor.
+// Edge Function (Deno) google-sync v13: sincroniza o Google Agenda de cada pessoa usando o refresh token guardado no servidor.
 // - Chamada pelo cron (Authorization: Bearer CRON_SECRET) → sincroniza todos.
 // - Chamada pelo app (JWT do usuário) → sincroniza só ele.
 // - acao: 'listarOrfaos' (só leitura), 'limparOrfaos' (apaga após nova varredura) ou
 //   'desconectar' (remove eventos do Planner na Agenda e só então apaga o token) — só com JWT.
+//   Etapas (v13, para não estourar o limite de 150s): { etapa:'listar', inicio?, termino? },
+//   { etapa:'remover', ids:[] } (lotes; só ids do Planner; 404 = já removido) e { etapa:'finalizar' }.
 //   Corpo opcional: { manterEventos: true } desconecta sem apagar eventos na Agenda.
+//   Sem etapa, o caminho legado apaga com limite de tempo e devolve progresso parcial (200), sem desconectar.
 // Config: env GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / CRON_SECRET, ou tabela config_privada (mesmas chaves).
 // Decisão de órfãos: espelha src/google-orfaos.ts (manter alinhado).
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -27,7 +30,7 @@ const partes = (iso: string, fuso: string) => {
 
 type AtividadeGoogleRef = { id: string; google_event_id: string | null }
 type MotivoRemocao = 'atividade_ausente' | 'duplicata_com_canonico'
-type CandidatoOrfao = { id: string; plannerId: string; titulo: string; data: string | null; hora: string | null }
+type CandidatoOrfao = { id: string; plannerId: string; titulo: string; data: string | null; hora: string | null; recurringEventId?: string }
 type OrfaoListado = CandidatoOrfao & { motivo: MotivoRemocao }
 
 /** Espelho de src/google-orfaos.ts — conservador: erro DB não apaga; mismatch só com canônico presente. */
@@ -60,11 +63,26 @@ async function accessToken(refresh: string) {
 
 function clienteGoogle(token: string) {
   return async (path: string, init: RequestInit = {}) => {
-    const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary' + path, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } })
-    if (r.status === 404 || r.status === 410) return null
-    if (!r.ok) throw new Error(`Google Agenda ${r.status}: ${await r.text()}`)
-    return r.status === 204 ? {} : r.json()
+    for (let i = 0; i < 3; i++) {
+      const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary' + path, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } })
+      if (r.status === 404 || r.status === 410) return null
+      if ((r.status === 403 || r.status === 429) && i < 2) {
+        const txt = await r.text()
+        if (r.status === 429 || /rateLimitExceeded|userRateLimitExceeded|quota|rate limit/i.test(txt)) {
+          await sleep(1000 * 2 ** i)
+          continue
+        }
+        throw new Error(`Google Agenda ${r.status}: ${txt}`)
+      }
+      if (!r.ok) throw new Error(`Google Agenda ${r.status}: ${await r.text()}`)
+      return r.status === 204 ? {} : r.json()
+    }
+    throw new Error('Google Agenda: muitas tentativas com limite de uso. Tente de novo em instantes.')
   }
+}
+
+function caminhoEvento(id: string) {
+  return `/events/${encodeURIComponent(id)}`
 }
 
 async function varrerCandidatosOrfaos(G: (path: string, init?: RequestInit) => Promise<any>, hoje: string, fuso: string, inicio = soma(hoje, -7), termino = soma(hoje, 90)): Promise<CandidatoOrfao[]> {
@@ -83,7 +101,7 @@ async function varrerCandidatosOrfaos(G: (path: string, init?: RequestInit) => P
       const plannerId = e.extendedProperties?.private?.plannerId
       if (e.status === 'cancelled' || !plannerId || !e.id) continue
       const ini = e.start?.dateTime ? partes(e.start.dateTime, fuso) : { data: e.start?.date ?? null, hora: null }
-      candidatos.push({ id: e.id, plannerId, titulo: e.summary || '(sem título)', data: ini.data, hora: ini.hora })
+      candidatos.push({ id: e.id, plannerId, titulo: e.summary || '(sem título)', data: ini.data, hora: ini.hora, recurringEventId: e.recurringEventId })
     }
     pageToken = listaOrfaos?.nextPageToken
   } while (pageToken)
@@ -138,7 +156,7 @@ async function acaoManualOrfaos(userId: string, refresh: string, fuso: string, a
   const falhas: Array<{ id: string; titulo: string; erro: string }> = []
   for (const ev of orfaos) {
     try {
-      await G(`/events/${ev.id}`, { method: 'DELETE' })
+      await G(caminhoEvento(ev.id), { method: 'DELETE' })
       removidos++
       mantidos.push(ev)
     } catch (e) {
@@ -152,18 +170,23 @@ async function acaoManualOrfaos(userId: string, refresh: string, fuso: string, a
 
 
 /** Espelho de src/google-desconectar.ts — só eventos com marca do Planner ou id guardado pelo app. */
+function idEventoParaExcluir(e: { id?: string; recurringEventId?: string }): string | undefined {
+  return e.recurringEventId || e.id || undefined
+}
+
 function idsEventosDoPlannerParaRemover(opts: {
   idsNasAtividades?: Array<string | null | undefined>
   idsNasExclusoes?: Array<string | null | undefined>
-  eventosNaAgenda?: Array<{ id?: string; status?: string; extendedProperties?: { private?: { plannerId?: string } } }>
+  eventosNaAgenda?: Array<{ id?: string; status?: string; recurringEventId?: string; extendedProperties?: { private?: { plannerId?: string } } }>
 }): string[] {
   const ids = new Set<string>()
   for (const id of opts.idsNasAtividades ?? []) if (id) ids.add(id)
   for (const id of opts.idsNasExclusoes ?? []) if (id) ids.add(id)
   for (const e of opts.eventosNaAgenda ?? []) {
     const plannerId = e.extendedProperties?.private?.plannerId
-    if (e.status === 'cancelled' || !plannerId || !e.id) continue
-    ids.add(e.id)
+    if (e.status === 'cancelled' || !plannerId) continue
+    const id = idEventoParaExcluir(e)
+    if (id) ids.add(id)
   }
   return [...ids]
 }
@@ -190,49 +213,131 @@ async function limparDadosLocaisGoogle(userId: string) {
   await db.from('google_tokens').delete().eq('user_id', userId)
 }
 
+const MAX_LOTE_DESCONECTAR = 25
+const ORCAMENTO_LEGADO_MS = 110_000
+
+async function idsDoBancoParaDesconectar(userId: string) {
+  const { data: ats, error: errAt } = await db.from('atividades').select('google_event_id').eq('user_id', userId).not('google_event_id', 'is', null)
+  if (errAt) throw new Error(`Falha ao listar eventos do Planner: ${errAt.message}`)
+  const { data: exc, error: errEx } = await db.from('google_exclusoes').select('google_event_id').eq('user_id', userId)
+  if (errEx) throw new Error(`Falha ao listar exclusões pendentes: ${errEx.message}`)
+  return {
+    idsNasAtividades: (ats ?? []).map((a) => a.google_event_id as string | null),
+    idsNasExclusoes: (exc ?? []).map((e) => e.google_event_id as string | null),
+  }
+}
+
+async function listarIdsParaDesconectar(userId: string, G: (path: string, init?: RequestInit) => Promise<any>, fuso: string, inicio?: string, termino?: string) {
+  const hoje = hojeEm(fuso)
+  const banco = await idsDoBancoParaDesconectar(userId)
+  const ini = inicio || soma(hoje, -800)
+  const fim = termino || soma(hoje, 800)
+  const naAgenda = await varrerCandidatosOrfaos(G, hoje, fuso, ini, fim)
+  const ids = idsEventosDoPlannerParaRemover({
+    ...banco,
+    eventosNaAgenda: naAgenda.map((e) => ({ id: e.id, status: 'confirmed' as const, recurringEventId: e.recurringEventId, extendedProperties: { private: { plannerId: e.plannerId } } })),
+  })
+  return ids
+}
+
+async function idEhDoPlanner(userId: string, G: (path: string, init?: RequestInit) => Promise<any>, conhecidos: Set<string>, id: string): Promise<'ok' | 'ausente' | 'ignorar'> {
+  if (conhecidos.has(id)) return 'ok'
+  const ev = await G(caminhoEvento(id))
+  if (!ev) return 'ausente'
+  if (ev.extendedProperties?.private?.plannerId) return 'ok'
+  return 'ignorar'
+}
+
+async function removerLoteDesconectar(userId: string, G: (path: string, init?: RequestInit) => Promise<any>, idsBrutos: unknown) {
+  const pedido = [...new Set((Array.isArray(idsBrutos) ? idsBrutos : []).map((id) => String(id || '')).filter(Boolean))].slice(0, MAX_LOTE_DESCONECTAR)
+  const banco = await idsDoBancoParaDesconectar(userId)
+  const conhecidos = new Set([...banco.idsNasAtividades, ...banco.idsNasExclusoes].filter((id): id is string => !!id))
+  let removidos = 0, erros = 0
+  const falhas: Array<{ id: string; titulo: string; erro: string }> = []
+  for (const id of pedido) {
+    try {
+      const tipo = await idEhDoPlanner(userId, G, conhecidos, id)
+      if (tipo === 'ignorar') continue
+      if (tipo === 'ausente') { removidos++; continue }
+      await G(caminhoEvento(id), { method: 'DELETE' })
+      removidos++
+    } catch (e) {
+      erros++
+      falhas.push({ id, titulo: id, erro: (e as Error).message })
+    }
+  }
+  const erro = erros ? `Removemos ${removidos} evento(s) deste lote, mas ${erros} falharam. A conta continua conectada para você tentar de novo. Os eventos restantes podem ainda estar na agenda, com os lembretes.` : undefined
+  return { acao: 'desconectar' as const, etapa: 'remover' as const, manterEventos: false, desconectado: false, encontrados: pedido.length, removidos, erros, falhas, ...(erro ? { erro, eventos_podem_permanecer: true } : {}) }
+}
+
 /** Desconecta. Se não for para manter eventos: apaga só os do Planner na Agenda, depois os mapeamentos e o token. */
-async function acaoDesconectar(userId: string, refresh: string, fuso: string, manterEventos: boolean) {
-  if (manterEventos) {
+async function acaoDesconectar(userId: string, refresh: string, fuso: string, corpo: Record<string, unknown> = {}) {
+  if (corpo?.manterEventos === true) {
     await db.from('eventos_google').delete().eq('user_id', userId)
     await revokeGoogle(refresh)
     await db.from('google_tokens').delete().eq('user_id', userId)
     return { acao: 'desconectar' as const, manterEventos: true, desconectado: true, encontrados: 0, removidos: 0, erros: 0 }
   }
 
+  const etapa = typeof corpo.etapa === 'string' ? corpo.etapa : ''
   let token: string
   try {
     token = await accessToken(refresh)
   } catch (e) {
     const erro = mensagemFalhaAcessoAgenda((e as Error).message)
-    return { acao: 'desconectar' as const, manterEventos: false, desconectado: false, eventos_podem_permanecer: true, erro }
+    return { acao: 'desconectar' as const, etapa: etapa || undefined, manterEventos: false, desconectado: false, eventos_podem_permanecer: true, erro }
+  }
+  const G = clienteGoogle(token)
+
+  if (etapa === 'listar') {
+    const inicio = typeof corpo.inicio === 'string' ? corpo.inicio : undefined
+    const termino = typeof corpo.termino === 'string' ? corpo.termino : undefined
+    const ids = await listarIdsParaDesconectar(userId, G, fuso, inicio, termino)
+    console.log('desconectar listar', ids.length)
+    return { acao: 'desconectar' as const, etapa: 'listar' as const, manterEventos: false, desconectado: false, ids, encontrados: ids.length, removidos: 0, erros: 0 }
   }
 
-  const G = clienteGoogle(token)
-  const hoje = hojeEm(fuso)
-  const { data: ats, error: errAt } = await db.from('atividades').select('google_event_id').eq('user_id', userId).not('google_event_id', 'is', null)
-  if (errAt) throw new Error(`Falha ao listar eventos do Planner: ${errAt.message}`)
-  const { data: exc, error: errEx } = await db.from('google_exclusoes').select('google_event_id').eq('user_id', userId)
-  if (errEx) throw new Error(`Falha ao listar exclusões pendentes: ${errEx.message}`)
-  // Janela ampla além do sync normal, para pegar ocorrências antigas ou longe no futuro ainda marcadas com plannerId.
-  const naAgenda = await varrerCandidatosOrfaos(G, hoje, fuso, soma(hoje, -800), soma(hoje, 800))
-  const titulos = new Map(naAgenda.map((e) => [e.id, e.titulo]))
-  const ids = idsEventosDoPlannerParaRemover({
-    idsNasAtividades: (ats ?? []).map((a) => a.google_event_id as string | null),
-    idsNasExclusoes: (exc ?? []).map((e) => e.google_event_id as string | null),
-    eventosNaAgenda: naAgenda.map((e) => ({ id: e.id, status: 'confirmed', extendedProperties: { private: { plannerId: e.plannerId } } })),
-  })
+  if (etapa === 'remover') {
+    const r = await removerLoteDesconectar(userId, G, corpo.ids)
+    console.log('desconectar remover', r.removidos, 'erros', r.erros)
+    return r
+  }
 
+  if (etapa === 'finalizar') {
+    await revokeGoogle(refresh)
+    await limparDadosLocaisGoogle(userId)
+    console.log('desconectar finalizar ok')
+    return { acao: 'desconectar' as const, etapa: 'finalizar' as const, manterEventos: false, desconectado: true, erros: 0 }
+  }
+
+  // Caminho legado (sem etapa): apaga o que der até ~110s e responde 200 com progresso parcial.
+  const ids = await listarIdsParaDesconectar(userId, G, fuso)
+  console.log('desconectar legado', ids.length)
   let removidos = 0, erros = 0
   const falhas: Array<{ id: string; titulo: string; erro: string }> = []
+  const limite = Date.now() + ORCAMENTO_LEGADO_MS
   for (const id of ids) {
+    if (Date.now() > limite) {
+      const resto = ids.length - removidos - erros
+      return {
+        acao: 'desconectar' as const,
+        manterEventos: false,
+        desconectado: false,
+        eventos_podem_permanecer: true,
+        encontrados: ids.length,
+        removidos,
+        erros,
+        falhas,
+        erro: `Removemos ${removidos} de ${ids.length} evento(s) do Planner, mas o tempo acabou (${resto} ainda pendentes). A conta continua conectada para você tentar de novo.`,
+      }
+    }
     try {
-      await G(`/events/${id}`, { method: 'DELETE' })
+      await G(caminhoEvento(id), { method: 'DELETE' })
       removidos++
     } catch (e) {
       erros++
-      falhas.push({ id, titulo: titulos.get(id) || id, erro: (e as Error).message })
+      falhas.push({ id, titulo: id, erro: (e as Error).message })
     }
-    await sleep(100)
   }
   if (erros) {
     return {
@@ -247,7 +352,6 @@ async function acaoDesconectar(userId: string, refresh: string, fuso: string, ma
       erro: `Removemos ${removidos} evento(s) do Planner, mas ${erros} falharam. A conta continua conectada para você tentar de novo. Os eventos restantes podem ainda estar na agenda, com os lembretes.`,
     }
   }
-
   await revokeGoogle(refresh)
   await limparDadosLocaisGoogle(userId)
   return { acao: 'desconectar' as const, manterEventos: false, desconectado: true, encontrados: ids.length, removidos, erros: 0 }
@@ -261,7 +365,7 @@ async function sincronizar(userId: string, refresh: string, fuso: string, forcar
 
   // 1) Exclusões
   const { data: exc } = await db.from('google_exclusoes').select('*').eq('user_id', userId)
-  for (const e of exc ?? []) { await G(`/events/${e.google_event_id}`, { method: 'DELETE' }); await db.from('google_exclusoes').delete().eq('user_id', userId).eq('google_event_id', e.google_event_id) }
+  for (const e of exc ?? []) { await G(caminhoEvento(e.google_event_id), { method: 'DELETE' }); await db.from('google_exclusoes').delete().eq('user_id', userId).eq('google_event_id', e.google_event_id) }
 
   // 2) Envia atividades pendentes (criadas/alteradas/feitas) — antes da limpeza para reduzir corrida POST→DELETE
   const { data: pend } = await db.from('atividades').select('*').eq('user_id', userId).eq('google_sync_pendente', true).gte('data', soma(hoje, -1))
@@ -300,7 +404,7 @@ async function sincronizar(userId: string, refresh: string, fuso: string, forcar
         eventId: ev.id,
         idsDoMesmoPlanner: idsPorPlanner.get(ev.plannerId) ?? [ev.id],
       })) {
-        await G(`/events/${ev.id}`, { method: 'DELETE' })
+        await G(caminhoEvento(ev.id), { method: 'DELETE' })
         orfaosRemovidos++
         await sleep(100)
       }
@@ -346,7 +450,7 @@ Deno.serve(async (req) => {
     const fusoUser = (mem?.fuso as string) ?? FUSO
     try {
       if (acao === 'desconectar') {
-        const resultado = await acaoDesconectar(tok.user_id, tok.refresh_token, fusoUser, corpo?.manterEventos === true)
+        const resultado = await acaoDesconectar(tok.user_id, tok.refresh_token, fusoUser, corpo)
         return Response.json({ ok: true, resultado }, { headers: cors })
       }
       const resultado = await acaoManualOrfaos(tok.user_id, tok.refresh_token, fusoUser, acao === 'limparOrfaos')
