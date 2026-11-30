@@ -1,7 +1,9 @@
-// Edge Function (Deno): sincroniza o Google Agenda de cada pessoa usando o refresh token guardado no servidor.
+// Edge Function (Deno) google-sync v12: sincroniza o Google Agenda de cada pessoa usando o refresh token guardado no servidor.
 // - Chamada pelo cron (Authorization: Bearer CRON_SECRET) → sincroniza todos.
 // - Chamada pelo app (JWT do usuário) → sincroniza só ele.
-// - acao: 'listarOrfaos' (só leitura) ou 'limparOrfaos' (apaga após nova varredura) — só com JWT.
+// - acao: 'listarOrfaos' (só leitura), 'limparOrfaos' (apaga após nova varredura) ou
+//   'desconectar' (remove eventos do Planner na Agenda e só então apaga o token) — só com JWT.
+//   Corpo opcional: { manterEventos: true } desconecta sem apagar eventos na Agenda.
 // Config: env GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / CRON_SECRET, ou tabela config_privada (mesmas chaves).
 // Decisão de órfãos: espelha src/google-orfaos.ts (manter alinhado).
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -65,9 +67,7 @@ function clienteGoogle(token: string) {
   }
 }
 
-async function varrerCandidatosOrfaos(G: (path: string, init?: RequestInit) => Promise<any>, hoje: string, fuso: string): Promise<CandidatoOrfao[]> {
-  const inicio = soma(hoje, -7)
-  const termino = soma(hoje, 90)
+async function varrerCandidatosOrfaos(G: (path: string, init?: RequestInit) => Promise<any>, hoje: string, fuso: string, inicio = soma(hoje, -7), termino = soma(hoje, 90)): Promise<CandidatoOrfao[]> {
   const candidatos: CandidatoOrfao[] = []
   let pageToken: string | undefined
   do {
@@ -148,6 +148,109 @@ async function acaoManualOrfaos(userId: string, refresh: string, fuso: string, a
     await sleep(100)
   }
   return { acao: 'limparOrfaos' as const, encontrados: orfaos.length, orfaos: mantidos, orfaos_removidos: removidos, erros, falhas }
+}
+
+
+/** Espelho de src/google-desconectar.ts — só eventos com marca do Planner ou id guardado pelo app. */
+function idsEventosDoPlannerParaRemover(opts: {
+  idsNasAtividades?: Array<string | null | undefined>
+  idsNasExclusoes?: Array<string | null | undefined>
+  eventosNaAgenda?: Array<{ id?: string; status?: string; extendedProperties?: { private?: { plannerId?: string } } }>
+}): string[] {
+  const ids = new Set<string>()
+  for (const id of opts.idsNasAtividades ?? []) if (id) ids.add(id)
+  for (const id of opts.idsNasExclusoes ?? []) if (id) ids.add(id)
+  for (const e of opts.eventosNaAgenda ?? []) {
+    const plannerId = e.extendedProperties?.private?.plannerId
+    if (e.status === 'cancelled' || !plannerId || !e.id) continue
+    ids.add(e.id)
+  }
+  return [...ids]
+}
+
+function mensagemFalhaAcessoAgenda(erro: string): string {
+  const base = erro.trim() || 'Não foi possível acessar a Google Agenda.'
+  return `${base} Os eventos que o Planner criou podem ter ficado na sua agenda (com os lembretes). Reconecte e tente desconectar de novo, ou desconecte mantendo os eventos.`
+}
+
+async function revokeGoogle(refresh: string) {
+  try {
+    await fetch('https://oauth2.googleapis.com/revoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: refresh }),
+    })
+  } catch { /* revogar é cortesia; o importante é apagar o token local depois */ }
+}
+
+async function limparDadosLocaisGoogle(userId: string) {
+  await db.from('atividades').update({ google_event_id: null }).eq('user_id', userId).not('google_event_id', 'is', null)
+  await db.from('google_exclusoes').delete().eq('user_id', userId)
+  await db.from('eventos_google').delete().eq('user_id', userId)
+  await db.from('google_tokens').delete().eq('user_id', userId)
+}
+
+/** Desconecta. Se não for para manter eventos: apaga só os do Planner na Agenda, depois os mapeamentos e o token. */
+async function acaoDesconectar(userId: string, refresh: string, fuso: string, manterEventos: boolean) {
+  if (manterEventos) {
+    await db.from('eventos_google').delete().eq('user_id', userId)
+    await revokeGoogle(refresh)
+    await db.from('google_tokens').delete().eq('user_id', userId)
+    return { acao: 'desconectar' as const, manterEventos: true, desconectado: true, encontrados: 0, removidos: 0, erros: 0 }
+  }
+
+  let token: string
+  try {
+    token = await accessToken(refresh)
+  } catch (e) {
+    const erro = mensagemFalhaAcessoAgenda((e as Error).message)
+    return { acao: 'desconectar' as const, manterEventos: false, desconectado: false, eventos_podem_permanecer: true, erro }
+  }
+
+  const G = clienteGoogle(token)
+  const hoje = hojeEm(fuso)
+  const { data: ats, error: errAt } = await db.from('atividades').select('google_event_id').eq('user_id', userId).not('google_event_id', 'is', null)
+  if (errAt) throw new Error(`Falha ao listar eventos do Planner: ${errAt.message}`)
+  const { data: exc, error: errEx } = await db.from('google_exclusoes').select('google_event_id').eq('user_id', userId)
+  if (errEx) throw new Error(`Falha ao listar exclusões pendentes: ${errEx.message}`)
+  // Janela ampla além do sync normal, para pegar ocorrências antigas ou longe no futuro ainda marcadas com plannerId.
+  const naAgenda = await varrerCandidatosOrfaos(G, hoje, fuso, soma(hoje, -800), soma(hoje, 800))
+  const titulos = new Map(naAgenda.map((e) => [e.id, e.titulo]))
+  const ids = idsEventosDoPlannerParaRemover({
+    idsNasAtividades: (ats ?? []).map((a) => a.google_event_id as string | null),
+    idsNasExclusoes: (exc ?? []).map((e) => e.google_event_id as string | null),
+    eventosNaAgenda: naAgenda.map((e) => ({ id: e.id, status: 'confirmed', extendedProperties: { private: { plannerId: e.plannerId } } })),
+  })
+
+  let removidos = 0, erros = 0
+  const falhas: Array<{ id: string; titulo: string; erro: string }> = []
+  for (const id of ids) {
+    try {
+      await G(`/events/${id}`, { method: 'DELETE' })
+      removidos++
+    } catch (e) {
+      erros++
+      falhas.push({ id, titulo: titulos.get(id) || id, erro: (e as Error).message })
+    }
+    await sleep(100)
+  }
+  if (erros) {
+    return {
+      acao: 'desconectar' as const,
+      manterEventos: false,
+      desconectado: false,
+      eventos_podem_permanecer: true,
+      encontrados: ids.length,
+      removidos,
+      erros,
+      falhas,
+      erro: `Removemos ${removidos} evento(s) do Planner, mas ${erros} falharam. A conta continua conectada para você tentar de novo. Os eventos restantes podem ainda estar na agenda, com os lembretes.`,
+    }
+  }
+
+  await revokeGoogle(refresh)
+  await limparDadosLocaisGoogle(userId)
+  return { acao: 'desconectar' as const, manterEventos: false, desconectado: true, encontrados: ids.length, removidos, erros: 0 }
 }
 
 async function sincronizar(userId: string, refresh: string, fuso: string, forcarLimpeza = false) {
@@ -235,18 +338,23 @@ Deno.serve(async (req) => {
   const acao = corpo?.acao
   const forcarLimpeza = corpo?.forcarLimpeza === true
 
-  if (acao === 'listarOrfaos' || acao === 'limparOrfaos') {
+  if (acao === 'listarOrfaos' || acao === 'limparOrfaos' || acao === 'desconectar') {
     if (!soUser) return Response.json({ ok: false, erro: 'Esta ação só pode ser feita no app, com a sua conta.' }, { status: 401, headers: cors })
     const { data: tok } = await db.from('google_tokens').select('user_id, refresh_token').eq('user_id', soUser).maybeSingle()
     if (!tok) return Response.json({ ok: true, resultado: { acao, erro: 'Google não conectado' } }, { headers: cors })
     const { data: mem } = await db.from('membros').select('fuso').eq('user_id', soUser).limit(1).maybeSingle()
+    const fusoUser = (mem?.fuso as string) ?? FUSO
     try {
-      const resultado = await acaoManualOrfaos(tok.user_id, tok.refresh_token, (mem?.fuso as string) ?? FUSO, acao === 'limparOrfaos')
+      if (acao === 'desconectar') {
+        const resultado = await acaoDesconectar(tok.user_id, tok.refresh_token, fusoUser, corpo?.manterEventos === true)
+        return Response.json({ ok: true, resultado }, { headers: cors })
+      }
+      const resultado = await acaoManualOrfaos(tok.user_id, tok.refresh_token, fusoUser, acao === 'limparOrfaos')
       return Response.json({ ok: true, resultado }, { headers: cors })
     } catch (e) {
       const msg = (e as Error).message
       if (acao === 'limparOrfaos') await db.from('google_tokens').update({ erro: msg }).eq('user_id', soUser)
-      return Response.json({ ok: true, resultado: { acao, erro: msg } }, { headers: cors })
+      return Response.json({ ok: true, resultado: { acao, erro: msg, desconectado: false, eventos_podem_permanecer: acao === 'desconectar' } }, { headers: cors })
     }
   }
 
