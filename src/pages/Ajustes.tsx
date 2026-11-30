@@ -2,8 +2,8 @@ import { SeletorHora } from '../components/SeletorHora'
 import { useEffect, useState } from 'react'
 import { api, type Familia, type Membro } from '../api'
 import { supabase } from '../supabase'
-import { conectarGoogle, desconectarGoogle, limparOrfaosGoogle, sincronizarGoogle, statusGoogle, type ResultadoOrfaos, type StatusGoogle } from '../google'
-import { AVISO_REMOVENDO, AVISO_SUCESSO_REMOVER } from '../google-desconectar'
+import { conectarGoogle, desconectarGoogle, limparOrfaosGoogle, sincronizarGoogle, statusGoogle, type ProgressoDesconectar, type ResultadoOrfaos, type StatusGoogle } from '../google'
+import { AVISO_LOCALIZANDO, AVISO_REMOVENDO, ErroDesconectar, mensagemSucessoRemover, percentualRemocao, precisaReconectarGoogle, textoProgressoRemocao } from '../google-desconectar'
 import { ativarPush } from '../push'
 import { GerenciarCategorias } from '../categorias'
 import { Convidar } from '../components/Convidar'
@@ -33,7 +33,41 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
   const tentar = async (f: () => Promise<unknown>, ok?: string) => { setMsg(''); try { const r = await f(); setMsg(typeof r === 'string' ? r : ok || 'Salvo ✅') } catch (e) { setMsg((e as Error).message) } }
   const [limpandoOrfaos, setLimpandoOrfaos] = useState(false)
   const [resultadoOrfaos, setResultadoOrfaos] = useState<string | null>(null)
-  const [faseDesconectar, setFaseDesconectar] = useState<'escolha' | 'removendo' | 'sucesso' | null>(null)
+  const [faseDesconectar, setFaseDesconectar] = useState<'escolha' | 'removendo' | 'sucesso' | 'falha' | null>(null)
+  const [progressoDesconectar, setProgressoDesconectar] = useState<ProgressoDesconectar | null>(null)
+  const [sucessoDesconectar, setSucessoDesconectar] = useState('')
+  const [pendentesDesconectar, setPendentesDesconectar] = useState<{ ids: string[]; removidos: number } | null>(null)
+  const avisarPronto = (txt: string) => {
+    setToast({ ok: true, txt })
+    setTimeout(() => setToast(null), 6000)
+    try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(txt) } catch { /* */ }
+  }
+  const removerEDesconectar = async (retomar = false) => {
+    setFaseDesconectar('removendo'); setMsg('')
+    if (!retomar) { setProgressoDesconectar({ fase: 'localizando', feitos: 0, total: 0 }); setPendentesDesconectar(null) }
+    try {
+      const r = await desconectarGoogle({
+        removerEventos: true,
+        onProgresso: setProgressoDesconectar,
+        idsPendentes: retomar ? pendentesDesconectar?.ids : undefined,
+        jaRemovidos: retomar ? pendentesDesconectar?.removidos : undefined,
+      })
+      const txt = mensagemSucessoRemover(r.removidos ?? 0)
+      setSucessoDesconectar(txt)
+      setFaseDesconectar('sucesso')
+      setPendentesDesconectar(null)
+      avisarPronto(txt)
+      carregarGoogle(); onOrfaosMudou()
+    } catch (e) {
+      const err = e as ErroDesconectar
+      const pend = err instanceof ErroDesconectar ? { ids: err.idsPendentes, removidos: err.removidos } : null
+      setPendentesDesconectar(pend)
+      if (err instanceof ErroDesconectar && err.total > 0) setProgressoDesconectar({ fase: 'removendo', feitos: err.removidos, total: err.total })
+      setFaseDesconectar('falha')
+      setMsg((e as Error).message)
+      carregarGoogle()
+    }
+  }
   const fmtOrfao = (d: string | null, h: string | null) => {
     if (!d) return ''
     const data = d.split('-').reverse().join('/')
@@ -66,31 +100,45 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
         <button className="btn-sec w-full" onClick={() => tentar(ativarPush)}>🔔 Ativar notificações neste aparelho</button>
         <div className="rounded-xl border border-slate-200 p-3 space-y-2">
           <div className="font-medium">📅 Google Agenda</div>
-          {!google && faseDesconectar !== 'removendo' && faseDesconectar !== 'sucesso' ? <p className="text-sm text-slate-500">Verificando…</p>
-            : google?.conectado && faseDesconectar !== 'removendo' && faseDesconectar !== 'sucesso' ? <>
-              <p className={`text-sm ${google.erro ? 'text-red-600' : 'text-emerald-700'}`}>{google.erro ? `⚠️ ${google.erro}` : '✅ Conectado — sincroniza sozinho a cada 5 min e ao editar.'}</p>
+          {faseDesconectar === 'removendo' ? (
+            <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
+              <p className="text-sm font-medium text-amber-900">{progressoDesconectar?.fase === 'localizando' || !progressoDesconectar?.total ? AVISO_LOCALIZANDO : AVISO_REMOVENDO}</p>
+              {progressoDesconectar?.fase === 'localizando' && (progressoDesconectar.janelas ?? 0) > 0 && (
+                <p className="text-xs text-slate-600">Procurando na agenda… janela {progressoDesconectar.janela} de {progressoDesconectar.janelas}</p>
+              )}
+              {(progressoDesconectar?.total ?? 0) > 0 && (
+                <>
+                  <p className="text-sm font-medium text-amber-950 tabular-nums">{textoProgressoRemocao(progressoDesconectar!.feitos, progressoDesconectar!.total)}</p>
+                  <div className="h-2.5 rounded-full bg-amber-200 overflow-hidden" aria-hidden>
+                    <div className="h-full bg-amber-600 transition-all duration-300" style={{ width: `${percentualRemocao(progressoDesconectar!.feitos, progressoDesconectar!.total)}%` }} />
+                  </div>
+                </>
+              )}
+              <p className="text-xs text-slate-600">A conta só será desconectada quando isso terminar.</p>
+            </div>
+          ) : faseDesconectar === 'sucesso' ? (
+            <>
+              <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-1">
+                <p className="text-sm font-medium text-emerald-800">{sucessoDesconectar || 'Pronto! Eventos removidos e conta desconectada'}</p>
+              </div>
+              <p className="text-sm text-slate-500">Não conectado. Conecte uma vez e pronto: suas atividades vão para a agenda e os eventos aparecem no app.</p>
+              <button className="btn w-full" onClick={() => { setFaseDesconectar(null); tentar(conectarGoogle) }}>Conectar Google Agenda</button>
+            </>
+          ) : !google ? <p className="text-sm text-slate-500">Verificando…</p>
+            : google.conectado ? <>
+              <p className={`text-sm ${google.erro ? 'text-red-600' : 'text-emerald-700'}`}>{google.erro ? ( /rate limit|rateLimitExceeded|usageLimits/i.test(google.erro) ? '⚠️ A Google Agenda pediu para esperar (muitas requisições). Você pode tentar de novo em instantes, sem precisar reconectar.' : `⚠️ ${google.erro}`) : '✅ Conectado — sincroniza sozinho a cada 5 min e ao editar.'}</p>
               <p className="text-xs text-slate-500">Última sincronização: {quando(google.ultimo_sync)}</p>
               <div className="flex gap-2">
                 <button className="btn-sec flex-1 text-sm" onClick={() => tentar(async () => { await sincronizarGoogle(); carregarGoogle(); onOrfaosMudou() }, 'Sincronizado ✅')}>Sincronizar agora</button>
-                {google.erro ? <button className="btn flex-1 text-sm" onClick={() => tentar(conectarGoogle)}>Reconectar</button>
-                  : <button className="btn-sec text-sm text-red-600" onClick={() => { setMsg(''); setFaseDesconectar('escolha') }}>Desconectar</button>}
+                {precisaReconectarGoogle(google.erro) && <button className="btn flex-1 text-sm" onClick={() => tentar(conectarGoogle)}>Reconectar</button>}
+                <button className="btn-sec text-sm text-red-600" onClick={() => { setMsg(''); setFaseDesconectar('escolha') }}>Desconectar</button>
               </div>
               {faseDesconectar === 'escolha' && (
                 <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-2">
                   <p className="text-sm font-medium text-red-800">Desconectar o Google Agenda?</p>
-                  <p className="text-xs text-slate-600">Se você escolher remover, o Planner <strong>primeiro</strong> apaga da sua Agenda os eventos que ele criou (e os lembretes deles). Os outros compromissos não são alterados. <strong>Só depois</strong> de terminar isso a conta é desconectada. Você também pode só desconectar e deixar os eventos na agenda.</p>
+                  <p className="text-xs text-slate-600">Se você escolher remover, o Planner <strong>primeiro</strong> apaga da sua Agenda os eventos que ele criou (e os lembretes deles). Os outros compromissos não são alterados. Você vê o progresso (por exemplo 12 de 40 eventos, 30%) e <strong>só depois</strong> de terminar isso a conta é desconectada. Você também pode só desconectar e deixar os eventos na agenda.</p>
                   <div className="flex flex-col gap-2">
-                    <button type="button" className="btn w-full text-sm !bg-red-600" onClick={async () => {
-                      setFaseDesconectar('removendo'); setMsg('')
-                      try {
-                        await desconectarGoogle({ removerEventos: true })
-                        setFaseDesconectar('sucesso')
-                        carregarGoogle(); onOrfaosMudou()
-                      } catch (e) {
-                        setFaseDesconectar('escolha')
-                        setMsg((e as Error).message)
-                      }
-                    }}>Remover os eventos do Planner e depois desconectar</button>
+                    <button type="button" className="btn w-full text-sm !bg-red-600" onClick={() => removerEDesconectar(false)}>Remover os eventos do Planner e depois desconectar</button>
                     <button type="button" className="btn-sec w-full text-sm" onClick={async () => {
                       setMsg('')
                       try {
@@ -100,6 +148,23 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
                       } catch (e) { setMsg((e as Error).message) }
                     }}>Manter os eventos e desconectar</button>
                     <button type="button" className="btn-sec w-full text-sm" onClick={() => setFaseDesconectar(null)}>Cancelar</button>
+                  </div>
+                </div>
+              )}
+              {faseDesconectar === 'falha' && (
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-2">
+                  {(progressoDesconectar?.total ?? 0) > 0 && (
+                    <>
+                      <p className="text-sm font-medium text-red-800 tabular-nums">{textoProgressoRemocao(progressoDesconectar!.feitos, progressoDesconectar!.total)}</p>
+                      <div className="h-2.5 rounded-full bg-red-200 overflow-hidden" aria-hidden>
+                        <div className="h-full bg-red-500" style={{ width: `${percentualRemocao(progressoDesconectar!.feitos, progressoDesconectar!.total)}%` }} />
+                      </div>
+                    </>
+                  )}
+                  <p className="text-xs text-slate-700">{msg || 'A remoção foi interrompida. A conta continua conectada.'}</p>
+                  <div className="flex flex-col gap-2">
+                    <button type="button" className="btn w-full text-sm" onClick={() => removerEDesconectar(!!pendentesDesconectar?.ids.length)}>Tentar de novo</button>
+                    <button type="button" className="btn-sec w-full text-sm" onClick={() => { setFaseDesconectar(null); setMsg('') }}>Fechar</button>
                   </div>
                 </div>
               )}
@@ -130,17 +195,7 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
                 </div>
               )}
               </>
-            : faseDesconectar === 'removendo' ? (
-              <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-1">
-                <p className="text-sm font-medium text-amber-900">{AVISO_REMOVENDO}</p>
-                <p className="text-xs text-slate-600">Primeiro o Planner tira os eventos que criou. A conta só será desconectada quando isso terminar.</p>
-              </div>
-            ) : <>
-              {faseDesconectar === 'sucesso' && (
-                <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                  <p className="text-sm font-medium text-emerald-800">{AVISO_SUCESSO_REMOVER}</p>
-                </div>
-              )}
+            : <>
               <p className="text-sm text-slate-500">Não conectado. Conecte uma vez e pronto: suas atividades vão para a agenda e os eventos aparecem no app.</p>
               <button className="btn w-full" onClick={() => { setFaseDesconectar(null); tentar(conectarGoogle) }}>Conectar Google Agenda</button></>}
         </div>

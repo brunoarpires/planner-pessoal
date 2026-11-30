@@ -34,7 +34,7 @@ O app é um PWA (React + TypeScript + Vite + Tailwind) com **Supabase** (Auth, P
 - 👨‍👩‍👧‍👦 **Família:** cada pessoa tem a própria conta; tarefas podem ser só suas ou compartilhadas (com a família inteira ou com pessoas escolhidas).
 - 🏆 **Pontuação e ranking** mensal da família.
 - 🔔 **Lembretes no celular** (Web Push) e, se o Google Agenda estiver conectado, lembrete por e-mail do próprio Google.
-- 📆 **Sincronização com o Google Agenda:** o planner envia as atividades e importa os eventos da agenda (hoje até 14 dias à frente). Ao **desconectar**, dá para **remover os eventos que o Planner criou** (e os lembretes) ou só desconectar. Em Ajustes, se existirem **eventos órfãos** (criados pelo app cuja atividade já não existe), dá para revisar a lista e removê-los com confirmação.
+- 📆 **Sincronização com o Google Agenda:** o planner envia as atividades e importa os eventos da agenda (hoje até 14 dias à frente). Ao **desconectar**, dá para **remover os eventos que o Planner criou** (e os lembretes), com barra de progresso, ou só desconectar. Em Ajustes, se existirem **eventos órfãos** (criados pelo app cuja atividade já não existe), dá para revisar a lista e removê-los com confirmação.
 - 🔔 **Avisos:** aba com os avisos necessários (checklist atrasado, órfãos na Agenda e erro do Google), com contador de não lidos.
 - 👤 **Perfil (Meu dia):** cada pessoa configura nome, início, duração e fim do dia, antecipação dos lembretes, notificações neste aparelho e a conexão com o Google Agenda (detalhes abaixo).
 - 🌙 Tema claro, escuro ou automático; menu inferior no celular e lateral no computador. Instalável como **PWA**.
@@ -56,7 +56,7 @@ O fuso usado pelo app para “agora” e para o fechamento do dia vem do cadastr
 ### Integrações
 
 - **Ativar notificações neste aparelho:** cadastra este navegador para **Web Push**. Sem essa ativação neste aparelho, o canal “celular” da atividade não chega aqui.
-- **Google Agenda:** conectar, reconectar, desconectar e **Sincronizar agora**. Depois de conectado, o app mostra a data da última sincronização. Ao **desconectar**, dá para **remover os eventos que o Planner criou** (primeiro o app apaga esses eventos e os lembretes, mostra o progresso e só então desconecta) ou **manter os eventos e só desconectar**. Compromissos pessoais não são alterados. Se o acesso expirar ou parte das exclusões falhar, a conta permanece conectada e a mensagem explica que os eventos podem ter ficado. Se houver eventos órfãos criados pelo planner, aparece também a opção de revisar e removê-los (só esses; os outros compromissos da Agenda não entram). Os lembretes por e-mail das atividades passam pelo Google Agenda (veja *Lembretes*), então é preciso conectar a agenda para usar o canal “e-mail”.
+- **Google Agenda:** conectar, reconectar, desconectar e **Sincronizar agora**. Depois de conectado, o app mostra a data da última sincronização. Ao **desconectar**, dá para **remover os eventos que o Planner criou** (primeiro o app apaga esses eventos e os lembretes, mostra a barra de progresso “X de Y eventos (NN%)” e só então desconecta) ou **manter os eventos e só desconectar**. Compromissos pessoais não são alterados. Se o acesso expirar ou parte das exclusões falhar, a conta permanece conectada e a mensagem explica que os eventos podem ter ficado. Se houver eventos órfãos criados pelo planner, aparece também a opção de revisar e removê-los (só esses; os outros compromissos da Agenda não entram). Os lembretes por e-mail das atividades passam pelo Google Agenda (veja *Lembretes*), então é preciso conectar a agenda para usar o canal “e-mail”.
 
 O canal do lembrete **não é um interruptor geral do perfil**. Em cada atividade a pessoa escolhe **celular**, **e-mail**, **ambos** ou **nenhum**. O canal é pessoal: na tarefa compartilhada, quem cria aplica a escolha na própria cópia; os demais começam em “ambos” e ajustam a sua.
 
@@ -139,12 +139,18 @@ A Edge Function `google-sync` (o token fica só no servidor, na tabela `google_t
 - **Envia** para a Agenda as atividades com sincronização pendente, a partir de ontem.
 - **Importa** os eventos da Agenda de **hoje até 14 dias à frente**. Eventos que o próprio planner criou (marcados com a propriedade privada `plannerId`) são ignorados na importação, para não duplicar. Os demais entram na tabela `eventos_google` e aparecem no dia.
 - **Órfãos:** eventos do próprio app cuja atividade já não existe (ou que são duplicata do evento canônico) podem ser listados e removidos em Ajustes, com confirmação. Só entram eventos com `plannerId`; o restante da Agenda não é alterado. A function também pode fazer essa limpeza automaticamente no máximo cerca de 1 vez por hora (ou na hora, se o corpo da chamada tiver `forcarLimpeza`).
-- **Desconectar:** a ação `desconectar` da `google-sync` (v12) apaga só os eventos com a marca `plannerId` (e os ids guardados em `atividades.google_event_id` / `google_exclusoes`) e, se tudo der certo, revoga o token e limpa o mapeamento. A opção de manter os eventos só desconecta, sem apagar nada na Agenda.
+- **Desconectar:** a ação `desconectar` da `google-sync` (v13) lista e apaga só os eventos com a marca `plannerId` (e os ids guardados em `atividades.google_event_id` / `google_exclusoes`) em lotes (`etapa: 'listar' | 'remover' | 'finalizar'`), com barra de progresso no app, e, se tudo der certo, revoga o token e limpa o mapeamento. A opção de manter os eventos só desconecta, sem apagar nada na Agenda. Se a remoção for interrompida, a conta permanece conectada e dá para tentar de novo (404 conta como sucesso).
 
 A sincronização roda ao **abrir o app**, ao **voltar para a aba**, **alguns segundos depois de editar** e no botão **Sincronizar agora**. O arquivo padrão [`supabase/cron.sql`](supabase/cron.sql) agenda só os lembretes (a cada 5 minutos); um job extra de `google-sync` é opcional, se você quiser a agenda atualizada mesmo com o app fechado.
 
 
 ## Novidades
+
+### v1.3.1 (30/11/2026)
+
+- Ao remover os eventos do Planner na desconexão, o app mostra o progresso em lotes (“X de Y eventos (NN%)”) e **só depois** desconecta, com “Pronto! N eventos removidos e conta desconectada”.
+- Se a remoção for interrompida, a conta permanece conectada, o aviso diz quantos já saíram (sem o erro técnico “non-2xx”) e dá para tentar de novo.
+- Edge Function `google-sync` v13 (`acao: 'desconectar'` com etapas `listar`, `remover` e `finalizar`).
 
 ### v1.3.0 (30/11/2026)
 

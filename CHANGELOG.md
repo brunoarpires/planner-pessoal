@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 — 30/11/2026
+
+- Ao remover os eventos do Planner na desconexão, o app lista e apaga em lotes, com barra de progresso (“X de Y eventos (NN%)”), e **só depois** desconecta, com “Pronto! N eventos removidos e conta desconectada”.
+- Se a remoção for interrompida, a conta permanece conectada, o aviso diz quantos já saíram e dá para tentar de novo. O que já saiu não é removido outra vez (404 conta como sucesso).
+- Edge Function `google-sync` v13 (`acao: 'desconectar'` com etapas `listar`, `remover` e `finalizar`).
+
 ## 1.3.0 — 30/11/2026
 
 - Ao desconectar a Google Agenda, dá para **remover os eventos que o Planner criou** (e os lembretes) ou **manter os eventos e só desconectar**.
