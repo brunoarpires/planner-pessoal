@@ -41,7 +41,42 @@ export async function statusGoogle(): Promise<StatusGoogle> {
   const { data } = await supabase.rpc('status_google')
   return (data?.[0] as StatusGoogle) ?? { conectado: false, conectado_em: null, ultimo_sync: null, erro: null }
 }
-export async function desconectarGoogle() { await supabase.rpc('desconectar_google') }
+export interface ResultadoDesconectar {
+  acao: 'desconectar'
+  manterEventos: boolean
+  desconectado: boolean
+  encontrados?: number
+  removidos?: number
+  erros?: number
+  falhas?: Array<{ id: string; titulo: string; erro: string }>
+  eventos_podem_permanecer?: boolean
+  erro?: string
+}
+
+/**
+ * Desconecta a Agenda. Com removerEventos, a Edge Function apaga só os eventos
+ * criados pelo Planner (marca plannerId / ids guardados) e só então remove o token.
+ * Sem remover, equivale ao comportamento antigo (eventos ficam na Agenda).
+ */
+export async function desconectarGoogle(opts: { removerEventos?: boolean } = {}): Promise<ResultadoDesconectar> {
+  const removerEventos = opts.removerEventos !== false
+  if (!removerEventos) {
+    const { error } = await supabase.rpc('desconectar_google')
+    if (error) throw new Error(error.message)
+    return { acao: 'desconectar', manterEventos: true, desconectado: true }
+  }
+  const { data, error } = await supabase.functions.invoke('google-sync', { body: { acao: 'desconectar' } })
+  if (error) throw new Error(error.message)
+  if (data && data.ok === false && data.erro) throw new Error(String(data.erro))
+  const r = data?.resultado as ResultadoDesconectar | undefined
+  if (!r) throw new Error('Resposta inválida da sincronização.')
+  if (r.acao !== 'desconectar') {
+    throw new Error('A remoção dos eventos na Agenda ainda não está publicada no servidor. Publique a função google-sync desta versão primeiro. A conta não foi desconectada.')
+  }
+  if (r.erro && !r.desconectado) throw new Error(String(r.erro))
+  return r
+}
+
 
 export interface EventoGoogle { event_id: string; data: string; hora: string | null; hora_fim: string | null; titulo: string }
 export async function eventosDoDia(data: string): Promise<EventoGoogle[]> {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 — 30/11/2026
+
+- Ao desconectar a Google Agenda, dá para **remover os eventos que o Planner criou** (e os lembretes) ou **manter os eventos e só desconectar**.
+- Se for para remover, o app mostra o progresso (“Removendo eventos do Planner da sua agenda…”) e **só depois** desconecta, com “Eventos removidos e conta desconectada”. Compromissos pessoais não são alterados.
+- Se o token expirar ou parte das exclusões falhar, a conta permanece conectada e a mensagem avisa que os eventos podem ter ficado.
+- Edge Function `google-sync` v12 (`acao: 'desconectar'`).
+
 ## 1.2.0 — 29/11/2026
 
 - Motivos do checklist reclassificados, com pontuação reequilibrada.
