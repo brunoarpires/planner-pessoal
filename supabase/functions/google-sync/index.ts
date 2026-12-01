@@ -213,18 +213,47 @@ async function limparDadosLocaisGoogle(userId: string) {
   await db.from('google_tokens').delete().eq('user_id', userId)
 }
 
+
+const PAGINA_SUPABASE = 1000
+async function todasLinhas<T>(
+  montar: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  erro: string,
+): Promise<T[]> {
+  const out: T[] = []
+  for (let de = 0; ; de += PAGINA_SUPABASE) {
+    const { data, error } = await montar(de, de + PAGINA_SUPABASE - 1)
+    if (error) throw new Error(`${erro}: ${error.message}`)
+    const rows = data ?? []
+    out.push(...rows)
+    if (rows.length < PAGINA_SUPABASE) break
+  }
+  return out
+}
+
 const MAX_LOTE_DESCONECTAR = 25
 const ORCAMENTO_LEGADO_MS = 110_000
 
 async function idsDoBancoParaDesconectar(userId: string) {
-  const { data: ats, error: errAt } = await db.from('atividades').select('google_event_id').eq('user_id', userId).not('google_event_id', 'is', null)
-  if (errAt) throw new Error(`Falha ao listar eventos do Planner: ${errAt.message}`)
-  const { data: exc, error: errEx } = await db.from('google_exclusoes').select('google_event_id').eq('user_id', userId)
-  if (errEx) throw new Error(`Falha ao listar exclusões pendentes: ${errEx.message}`)
+  const ats = await todasLinhas<{ google_event_id: string | null }>(
+    (de, ate) => db.from('atividades').select('google_event_id').eq('user_id', userId).not('google_event_id', 'is', null).order('google_event_id').range(de, ate),
+    'Falha ao listar eventos do Planner',
+  )
+  const exc = await todasLinhas<{ google_event_id: string | null }>(
+    (de, ate) => db.from('google_exclusoes').select('google_event_id').eq('user_id', userId).order('google_event_id').range(de, ate),
+    'Falha ao listar exclusões pendentes',
+  )
   return {
-    idsNasAtividades: (ats ?? []).map((a) => a.google_event_id as string | null),
-    idsNasExclusoes: (exc ?? []).map((e) => e.google_event_id as string | null),
+    idsNasAtividades: ats.map((a) => a.google_event_id),
+    idsNasExclusoes: exc.map((e) => e.google_event_id),
   }
+}
+
+async function marcarDesconectando(userId: string, valor: boolean) {
+  await db.from('google_tokens').update({ desconectando: valor }).eq('user_id', userId)
+}
+
+async function registrarRecusarGoogle(userId: string) {
+  await db.from('google_agenda_recusar').upsert({ user_id: userId, recusado_em: new Date().toISOString() })
 }
 
 async function listarIdsParaDesconectar(userId: string, G: (path: string, init?: RequestInit) => Promise<any>, fuso: string, inicio?: string, termino?: string) {
@@ -273,12 +302,14 @@ async function removerLoteDesconectar(userId: string, G: (path: string, init?: R
 /** Desconecta. Se não for para manter eventos: apaga só os do Planner na Agenda, depois os mapeamentos e o token. */
 async function acaoDesconectar(userId: string, refresh: string, fuso: string, corpo: Record<string, unknown> = {}) {
   if (corpo?.manterEventos === true) {
+    await registrarRecusarGoogle(userId)
     await db.from('eventos_google').delete().eq('user_id', userId)
     await revokeGoogle(refresh)
     await db.from('google_tokens').delete().eq('user_id', userId)
     return { acao: 'desconectar' as const, manterEventos: true, desconectado: true, encontrados: 0, removidos: 0, erros: 0 }
   }
 
+  await marcarDesconectando(userId, true)
   const etapa = typeof corpo.etapa === 'string' ? corpo.etapa : ''
   let token: string
   try {
@@ -304,6 +335,7 @@ async function acaoDesconectar(userId: string, refresh: string, fuso: string, co
   }
 
   if (etapa === 'finalizar') {
+    await registrarRecusarGoogle(userId)
     await revokeGoogle(refresh)
     await limparDadosLocaisGoogle(userId)
     console.log('desconectar finalizar ok')
@@ -352,6 +384,7 @@ async function acaoDesconectar(userId: string, refresh: string, fuso: string, co
       erro: `Removemos ${removidos} evento(s) do Planner, mas ${erros} falharam. A conta continua conectada para você tentar de novo. Os eventos restantes podem ainda estar na agenda, com os lembretes.`,
     }
   }
+  await registrarRecusarGoogle(userId)
   await revokeGoogle(refresh)
   await limparDadosLocaisGoogle(userId)
   return { acao: 'desconectar' as const, manterEventos: false, desconectado: true, encontrados: ids.length, removidos, erros: 0 }
@@ -364,12 +397,18 @@ async function sincronizar(userId: string, refresh: string, fuso: string, forcar
   const LM = Math.max(0, Math.min(240, Number(perf?.lembrete_min ?? 15)))
 
   // 1) Exclusões
-  const { data: exc } = await db.from('google_exclusoes').select('*').eq('user_id', userId)
-  for (const e of exc ?? []) { await G(caminhoEvento(e.google_event_id), { method: 'DELETE' }); await db.from('google_exclusoes').delete().eq('user_id', userId).eq('google_event_id', e.google_event_id) }
+  const exc = await todasLinhas<{ google_event_id: string }>(
+    (de, ate) => db.from('google_exclusoes').select('*').eq('user_id', userId).order('google_event_id').range(de, ate),
+    'Falha ao listar exclusões do Google',
+  )
+  for (const e of exc) { await G(caminhoEvento(e.google_event_id), { method: 'DELETE' }); await db.from('google_exclusoes').delete().eq('user_id', userId).eq('google_event_id', e.google_event_id) }
 
   // 2) Envia atividades pendentes (criadas/alteradas/feitas) — antes da limpeza para reduzir corrida POST→DELETE
-  const { data: pend } = await db.from('atividades').select('*').eq('user_id', userId).eq('google_sync_pendente', true).gte('data', soma(hoje, -1))
-  for (const a of pend ?? []) {
+  const pend = await todasLinhas<any>(
+    (de, ate) => db.from('atividades').select('*').eq('user_id', userId).eq('google_sync_pendente', true).gte('data', soma(hoje, -1)).order('id').range(de, ate),
+    'Falha ao listar atividades pendentes de sincronizar',
+  )
+  for (const a of pend) {
     const ini = (a.hora ?? '09:00').slice(0, 5); const [h, m] = ini.split(':').map(Number); const f = Math.min(h * 60 + m + (a.duracao_min ?? 30), 23 * 60 + 59)
     const fim = `${String(Math.floor(f / 60)).padStart(2, '0')}:${String(f % 60).padStart(2, '0')}`
     const corpo = JSON.stringify({
@@ -423,7 +462,7 @@ async function sincronizar(userId: string, refresh: string, fuso: string, forcar
   await db.from('eventos_google').delete().eq('user_id', userId).gte('data', hoje)
   if (linhas.length) await db.from('eventos_google').upsert(linhas)
   await db.from('google_tokens').update({ ultimo_sync: new Date().toISOString(), erro: null }).eq('user_id', userId)
-  return { enviados: pend?.length ?? 0, eventos: linhas.length, orfaos_removidos: orfaosRemovidos, limpeza_orfaos: limparOrfaos }
+  return { enviados: pend.length, eventos: linhas.length, orfaos_removidos: orfaosRemovidos, limpeza_orfaos: limparOrfaos }
 }
 
 Deno.serve(async (req) => {
@@ -462,15 +501,16 @@ Deno.serve(async (req) => {
     }
   }
 
-  let q = db.from('google_tokens').select('user_id, refresh_token')
+  let q = db.from('google_tokens').select('user_id, refresh_token, desconectando')
   if (soUser) q = q.eq('user_id', soUser)
   const { data: tokens } = await q
   const { data: membros } = await db.from('membros').select('user_id, fuso')
   const fusos = new Map((membros ?? []).map((m) => [m.user_id, m.fuso]))
   const res: Record<string, unknown> = {}
-  for (const t of tokens ?? []) {
-    try { res[t.user_id] = await sincronizar(t.user_id, t.refresh_token, fusos.get(t.user_id) ?? FUSO, forcarLimpeza) }
-    catch (e) { const msg = (e as Error).message; res[t.user_id] = { erro: msg }; await db.from('google_tokens').update({ erro: msg }).eq('user_id', t.user_id) }
+  for (const tok of tokens ?? []) {
+    if (tok.desconectando) { res[tok.user_id] = { pulado: 'desconectando', enviados: 0 }; continue }
+    try { res[tok.user_id] = await sincronizar(tok.user_id, tok.refresh_token, fusos.get(tok.user_id) ?? FUSO, forcarLimpeza) }
+    catch (e) { const msg = (e as Error).message; res[tok.user_id] = { erro: msg }; await db.from('google_tokens').update({ erro: msg }).eq('user_id', tok.user_id) }
   }
   return Response.json({ ok: true, resultado: soUser ? res[soUser] ?? { erro: 'Google não conectado' } : res }, { headers: cors })
 })

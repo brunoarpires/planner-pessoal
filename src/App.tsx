@@ -6,6 +6,7 @@ import { api, type Atividade, type Membro } from './api'
 import { agoraNoFuso, fmtData } from './regras'
 import { avisosAtivos, avisosNaoLidos, datasChecklistPendentePassado, type Aviso, type AvisoLido } from './avisos'
 import { guardarRefreshToken, listarOrfaosGoogle, sincronizarGoogle, statusGoogle, type ResultadoOrfaos, type StatusGoogle } from './google'
+import { CHAVE_INICIAR_LIMPEZA_GOOGLE, deveSincronizarAposGuardarToken } from './google-desconectar'
 import { GuiaNotificacoes } from './components/GuiaNotificacoes'
 import { Login } from './pages/Login'
 import { EntrarFamilia } from './pages/EntrarFamilia'
@@ -41,7 +42,14 @@ export default function App() {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
       setSessao(s)
       // refresh token do Google só vem logo após o login: guarda no servidor e já sincroniza
-      if (s?.provider_refresh_token) setTimeout(() => guardarRefreshToken(s).then((ok) => { if (ok) sincronizarGoogle().then(() => setVersaoSync((v) => v + 1)) }), 0)
+      if (s?.provider_refresh_token) setTimeout(() => guardarRefreshToken(s).then((r) => {
+        if (r === 'limpar') {
+          sessionStorage.setItem(CHAVE_INICIAR_LIMPEZA_GOOGLE, '1')
+          if (!location.hash.includes('ajustes')) location.hash = '#/ajustes'
+          return
+        }
+        if (deveSincronizarAposGuardarToken(r)) sincronizarGoogle().then(() => setVersaoSync((v) => v + 1))
+      }), 0)
     })
     const h = () => setRota(lerHash()); addEventListener('hashchange', h)
     return () => { data.subscription.unsubscribe(); removeEventListener('hashchange', h) }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.2 — 01/12/2026
+
+- Enquanto a remoção dos eventos roda (ou fica interrompida), a sincronização automática fica **pausada**, para não recriar o que já saiu.
+- Depois de desconectar, o app não grava o token de novo sozinho. Para voltar a sincronizar, é preciso clicar em Conectar.
+- A listagem no banco pagina todos os ids (não para no limite de 1000 linhas).
+- Quem já desconectou e ainda vê eventos do Planner na Agenda pode **reconectar só para removê-los e desconectar**, sem voltar a enviar as atividades.
+- Edge Function `google-sync` v14.
+
+
 ## 1.3.1 — 30/11/2026
 
 - Ao remover os eventos do Planner na desconexão, o app lista e apaga em lotes, com barra de progresso (“X de Y eventos (NN%)”), e **só depois** desconecta, com “Pronto! N eventos removidos e conta desconectada”.

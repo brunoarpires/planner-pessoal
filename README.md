@@ -139,12 +139,19 @@ A Edge Function `google-sync` (o token fica só no servidor, na tabela `google_t
 - **Envia** para a Agenda as atividades com sincronização pendente, a partir de ontem.
 - **Importa** os eventos da Agenda de **hoje até 14 dias à frente**. Eventos que o próprio planner criou (marcados com a propriedade privada `plannerId`) são ignorados na importação, para não duplicar. Os demais entram na tabela `eventos_google` e aparecem no dia.
 - **Órfãos:** eventos do próprio app cuja atividade já não existe (ou que são duplicata do evento canônico) podem ser listados e removidos em Ajustes, com confirmação. Só entram eventos com `plannerId`; o restante da Agenda não é alterado. A function também pode fazer essa limpeza automaticamente no máximo cerca de 1 vez por hora (ou na hora, se o corpo da chamada tiver `forcarLimpeza`).
-- **Desconectar:** a ação `desconectar` da `google-sync` (v13) lista e apaga só os eventos com a marca `plannerId` (e os ids guardados em `atividades.google_event_id` / `google_exclusoes`) em lotes (`etapa: 'listar' | 'remover' | 'finalizar'`), com barra de progresso no app, e, se tudo der certo, revoga o token e limpa o mapeamento. A opção de manter os eventos só desconecta, sem apagar nada na Agenda. Se a remoção for interrompida, a conta permanece conectada e dá para tentar de novo (404 conta como sucesso).
+- **Desconectar:** a ação `desconectar` da `google-sync` (v14) lista e apaga só os eventos com a marca `plannerId` (e os ids guardados em `atividades.google_event_id` / `google_exclusoes`) em lotes (`etapa: 'listar' | 'remover' | 'finalizar'`), com barra de progresso no app. Enquanto isso, a sincronização automática fica pausada. A listagem no banco pagina todos os ids (não para em 1000). Se tudo der certo, revoga o token e limpa o mapeamento; o token não é gravado de novo sozinho. A opção de manter os eventos só desconecta, sem apagar nada na Agenda. Se a remoção for interrompida, a conta permanece conectada e dá para tentar de novo (404 conta como sucesso). Quem ainda vê eventos do Planner na Agenda pode “Reconectar só para removê-los e desconectar”, sem voltar a enviar atividades.
 
 A sincronização roda ao **abrir o app**, ao **voltar para a aba**, **alguns segundos depois de editar** e no botão **Sincronizar agora**. O arquivo padrão [`supabase/cron.sql`](supabase/cron.sql) agenda só os lembretes (a cada 5 minutos); um job extra de `google-sync` é opcional, se você quiser a agenda atualizada mesmo com o app fechado.
 
 
 ## Novidades
+
+### v1.3.2 (01/12/2026)
+
+- Enquanto a remoção roda (ou é interrompida), a sincronização automática fica pausada, para não recriar o que já saiu.
+- Depois de desconectar, o token não é gravado de novo sozinho; tem que clicar em Conectar.
+- A listagem no banco pagina todos os ids (não para em 1000). Quem ainda vê eventos do Planner na Agenda pode “Reconectar só para removê-los e desconectar”.
+- Edge Function `google-sync` v14.
 
 ### v1.3.1 (30/11/2026)
 
