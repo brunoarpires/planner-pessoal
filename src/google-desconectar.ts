@@ -153,3 +153,22 @@ export class ErroDesconectar extends Error {
     this.idsPendentes = opts.idsPendentes ?? []
   }
 }
+
+/** sessionStorage: a pessoa clicou em Conectar (ou no fluxo só para limpar). */
+export const CHAVE_CONECTAR_GOOGLE = 'planner_google_conectar'
+export const CHAVE_CONECTAR_SO_LIMPAR = 'planner_google_conectar_limpar'
+export const CHAVE_INICIAR_LIMPEZA_GOOGLE = 'planner_google_iniciar_limpeza'
+
+export type ResultadoGuardarToken = 'ok' | 'recusado' | 'limpar' | 'sem_token'
+
+export function deveSincronizarAposGuardarToken(r: ResultadoGuardarToken): boolean {
+  return r === 'ok'
+}
+
+export function mensagemContaAindaConectada(removidos = 0, total = 0): string {
+  const progresso = total > 0 ? ` Removemos ${removidos} de ${total} evento(s).` : ''
+  return `Os eventos do Planner podem ter sido removidos, mas a conta ainda aparece conectada.${progresso} Tente desconectar de novo. A sincronização permanece pausada para não recriar o que já saiu.`
+}
+
+export const AVISO_SYNC_PAUSADO = 'A sincronização com a Agenda está pausada enquanto removemos os eventos. Continue a remoção ou volte a sincronizar se quiser manter a conta conectada.'
+export const AVISO_CONECTAR_SO_LIMPAR = 'Ainda há eventos do Planner na Agenda? Reconectar só para removê-los e desconectar'

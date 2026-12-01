@@ -3,8 +3,9 @@
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import {
-  mensagemErroDesconectar, mensagemRemocaoParcial, particionarEmLotes, janelasDeVarredura, ErroDesconectar,
+  mensagemErroDesconectar, mensagemRemocaoParcial, mensagemContaAindaConectada, particionarEmLotes, janelasDeVarredura, ErroDesconectar,
   TAMANHO_LOTE_DESCONECTAR, DIAS_VARREDURA_DESCONECTAR, TAMANHO_JANELA_VARREDURA,
+  CHAVE_CONECTAR_GOOGLE, CHAVE_CONECTAR_SO_LIMPAR, type ResultadoGuardarToken,
 } from './google-desconectar'
 
 export const ESCOPO = 'https://www.googleapis.com/auth/calendar.events'
@@ -14,20 +15,44 @@ export async function entrarComGoogle() {
   const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: opcoes() })
   if (error) throw error
 }
-/** Logado por e-mail: vincula a conta Google (precisa de "Allow manual linking" no Supabase). */
-export async function conectarGoogle() {
+async function iniciarOAuthGoogle() {
   const { data } = await supabase.auth.getUser()
   const temGoogle = data.user?.identities?.some((i) => i.provider === 'google')
   const { error } = temGoogle ? await supabase.auth.signInWithOAuth({ provider: 'google', options: opcoes() }) : await supabase.auth.linkIdentity({ provider: 'google', options: opcoes() })
   if (error) throw error
 }
+/** Logado por e-mail: vincula a conta Google (precisa de "Allow manual linking" no Supabase). */
+export async function conectarGoogle() {
+  sessionStorage.setItem(CHAVE_CONECTAR_GOOGLE, '1')
+  sessionStorage.removeItem(CHAVE_CONECTAR_SO_LIMPAR)
+  await iniciarOAuthGoogle()
+}
+/** Reconecta só para apagar eventos do Planner e desconectar de novo — não volta a enviar atividades. */
+export async function conectarGoogleParaLimpar() {
+  sessionStorage.setItem(CHAVE_CONECTAR_GOOGLE, '1')
+  sessionStorage.setItem(CHAVE_CONECTAR_SO_LIMPAR, '1')
+  await iniciarOAuthGoogle()
+}
 
 /** Logo após o login com Google o Supabase entrega o refresh token: guardamos no servidor. */
-export async function guardarRefreshToken(s: Session | null) {
+export async function guardarRefreshToken(s: Session | null): Promise<ResultadoGuardarToken> {
   const rt = s?.provider_refresh_token
-  if (!rt) return false
-  const { error } = await supabase.rpc('salvar_google_token', { p_refresh: rt })
-  return !error
+  if (!rt) return 'sem_token'
+  const soLimpar = sessionStorage.getItem(CHAVE_CONECTAR_SO_LIMPAR) === '1'
+  const forcar = sessionStorage.getItem(CHAVE_CONECTAR_GOOGLE) === '1' || soLimpar
+  sessionStorage.removeItem(CHAVE_CONECTAR_GOOGLE)
+  sessionStorage.removeItem(CHAVE_CONECTAR_SO_LIMPAR)
+  const { error } = await supabase.rpc('salvar_google_token', { p_refresh: rt, p_forcar: forcar, p_so_limpar: soLimpar })
+  if (error) return 'recusado'
+  if (soLimpar) return 'limpar'
+  const st = await statusGoogle()
+  if (!st.conectado) return 'recusado'
+  return 'ok'
+}
+
+export async function retomarSyncGoogle() {
+  const { error } = await supabase.rpc('retomar_sync_google')
+  if (error) throw new Error(error.message)
 }
 
 let emAndamento: Promise<unknown> | null = null
@@ -40,10 +65,11 @@ export function sincronizarGoogle(): Promise<unknown> {
 /** Sincroniza alguns segundos depois de uma edição (agrupa várias edições). */
 export function sincronizarEmBreve(ms = 3000) { clearTimeout(agendado); agendado = setTimeout(sincronizarGoogle, ms) }
 
-export interface StatusGoogle { conectado: boolean; conectado_em: string | null; ultimo_sync: string | null; erro: string | null }
+export interface StatusGoogle { conectado: boolean; conectado_em: string | null; ultimo_sync: string | null; erro: string | null; desconectando?: boolean }
 export async function statusGoogle(): Promise<StatusGoogle> {
   const { data } = await supabase.rpc('status_google')
-  return (data?.[0] as StatusGoogle) ?? { conectado: false, conectado_em: null, ultimo_sync: null, erro: null }
+  const s = (data?.[0] as StatusGoogle) ?? { conectado: false, conectado_em: null, ultimo_sync: null, erro: null, desconectando: false }
+  return { ...s, desconectando: !!s.desconectando }
 }
 export interface ResultadoDesconectar {
   acao: 'desconectar'
@@ -125,7 +151,10 @@ async function desconectarRemovendoEmLotes(opts: {
     opts.onProgresso?.({ fase: 'finalizando', feitos: removidos, total: removidos })
     const fim = await chamarDesconectar({ etapa: 'finalizar' }, { removidos, total: total || removidos })
     if (fim.erro && !fim.desconectado) throw new Error(mensagemErroDesconectar(String(fim.erro), { removidos, total }))
-    return { ...fim, encontrados: total, removidos }
+    if (!fim.desconectado) throw new ErroDesconectar(mensagemContaAindaConectada(removidos, total || removidos), { removidos, total: total || removidos, idsPendentes: [] })
+    const st = await statusGoogle()
+    if (st.conectado) throw new ErroDesconectar(mensagemContaAindaConectada(removidos, total || removidos), { removidos, total: total || removidos, idsPendentes: [] })
+    return { ...fim, encontrados: total, removidos, desconectado: true }
   }
 
   let erros = 0
@@ -161,7 +190,10 @@ async function desconectarRemovendoEmLotes(opts: {
   try {
     const fim = await chamarDesconectar({ etapa: 'finalizar' }, { removidos, total })
     if (fim.erro && !fim.desconectado) throw new Error(mensagemErroDesconectar(String(fim.erro), { removidos, total }))
-    return { ...fim, encontrados: total, removidos, erros: 0, falhas }
+    if (!fim.desconectado) throw new ErroDesconectar(mensagemContaAindaConectada(removidos, total), { removidos, total, idsPendentes: [] })
+    const st = await statusGoogle()
+    if (st.conectado) throw new ErroDesconectar(mensagemContaAindaConectada(removidos, total), { removidos, total, idsPendentes: [] })
+    return { ...fim, encontrados: total, removidos, erros: 0, falhas, desconectado: true }
   } catch (e) {
     if (e instanceof ErroDesconectar) throw e
     throw new ErroDesconectar(mensagemErroDesconectar((e as Error).message, { removidos, total }), { removidos, total, idsPendentes: [] })

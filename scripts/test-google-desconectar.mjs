@@ -3,7 +3,9 @@ import {
   idsEventosDoPlannerParaRemover, idEventoParaExcluir, janelasDeVarredura, particionarEmLotes,
   percentualRemocao, textoProgressoRemocao, mensagemFalhaAcessoAgenda, mensagemRemocaoParcial,
   mensagemErroInterrompido, mensagemErroDesconectar, mensagemSucessoRemover, precisaReconectarGoogle,
-  ehErroHttpOuTimeout, AVISO_REMOVENDO, AVISO_SUCESSO_REMOVER, AVISO_LOCALIZANDO, TAMANHO_LOTE_DESCONECTAR,
+  ehErroHttpOuTimeout, mensagemContaAindaConectada, deveSincronizarAposGuardarToken,
+  AVISO_REMOVENDO, AVISO_SUCESSO_REMOVER, AVISO_LOCALIZANDO, AVISO_SYNC_PAUSADO, AVISO_CONECTAR_SO_LIMPAR,
+  TAMANHO_LOTE_DESCONECTAR,
 } from '../node_modules/.tmp/teste/google-desconectar.js'
 
 let n = 0; const t = (nome, fn) => { fn(); n++; console.log('✔', nome) }
@@ -115,6 +117,18 @@ t('avisos do fluxo: primeiro remove, depois desconecta', () => {
   assert.equal(AVISO_SUCESSO_REMOVER, 'Eventos removidos e conta desconectada')
   const inter = mensagemErroInterrompido({ removidos: 0, total: 50 })
   assert.match(inter, /50 evento/)
+})
+
+t('não sincroniza depois de recusar ou de conectar só para limpar', () => {
+  assert.equal(deveSincronizarAposGuardarToken('ok'), true)
+  assert.equal(deveSincronizarAposGuardarToken('recusado'), false)
+  assert.equal(deveSincronizarAposGuardarToken('limpar'), false)
+  assert.equal(deveSincronizarAposGuardarToken('sem_token'), false)
+  assert.match(mensagemContaAindaConectada(40, 857), /ainda aparece conectada/)
+  assert.match(mensagemContaAindaConectada(40, 857), /40 de 857/)
+  assert.match(mensagemContaAindaConectada(), /ainda aparece conectada/)
+  assert.match(AVISO_SYNC_PAUSADO, /pausada/)
+  assert.match(AVISO_CONECTAR_SO_LIMPAR, /só para removê-los/)
 })
 
 console.log(n, 'testes google-desconectar ok')

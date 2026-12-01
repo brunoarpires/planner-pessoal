@@ -2,8 +2,8 @@ import { SeletorHora } from '../components/SeletorHora'
 import { useEffect, useState } from 'react'
 import { api, type Familia, type Membro } from '../api'
 import { supabase } from '../supabase'
-import { conectarGoogle, desconectarGoogle, limparOrfaosGoogle, sincronizarGoogle, statusGoogle, type ProgressoDesconectar, type ResultadoOrfaos, type StatusGoogle } from '../google'
-import { AVISO_LOCALIZANDO, AVISO_REMOVENDO, ErroDesconectar, mensagemSucessoRemover, percentualRemocao, precisaReconectarGoogle, textoProgressoRemocao } from '../google-desconectar'
+import { conectarGoogle, conectarGoogleParaLimpar, desconectarGoogle, limparOrfaosGoogle, retomarSyncGoogle, sincronizarGoogle, statusGoogle, type ProgressoDesconectar, type ResultadoOrfaos, type StatusGoogle } from '../google'
+import { AVISO_CONECTAR_SO_LIMPAR, AVISO_LOCALIZANDO, AVISO_REMOVENDO, AVISO_SYNC_PAUSADO, CHAVE_INICIAR_LIMPEZA_GOOGLE, ErroDesconectar, mensagemSucessoRemover, percentualRemocao, precisaReconectarGoogle, textoProgressoRemocao } from '../google-desconectar'
 import { ativarPush } from '../push'
 import { GerenciarCategorias } from '../categorias'
 import { Convidar } from '../components/Convidar'
@@ -52,6 +52,7 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
         idsPendentes: retomar ? pendentesDesconectar?.ids : undefined,
         jaRemovidos: retomar ? pendentesDesconectar?.removidos : undefined,
       })
+      if (!r.desconectado) throw new ErroDesconectar('A conta ainda aparece conectada. Tente desconectar de novo.', { removidos: r.removidos ?? 0, total: r.encontrados ?? 0, idsPendentes: [] })
       const txt = mensagemSucessoRemover(r.removidos ?? 0)
       setSucessoDesconectar(txt)
       setFaseDesconectar('sucesso')
@@ -68,6 +69,11 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
       carregarGoogle()
     }
   }
+  useEffect(() => {
+    if (sessionStorage.getItem(CHAVE_INICIAR_LIMPEZA_GOOGLE) !== '1') return
+    sessionStorage.removeItem(CHAVE_INICIAR_LIMPEZA_GOOGLE)
+    void removerEDesconectar(false)
+  }, [])
   const fmtOrfao = (d: string | null, h: string | null) => {
     if (!d) return ''
     const data = d.split('-').reverse().join('/')
@@ -123,11 +129,13 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
               </div>
               <p className="text-sm text-slate-500">Não conectado. Conecte uma vez e pronto: suas atividades vão para a agenda e os eventos aparecem no app.</p>
               <button className="btn w-full" onClick={() => { setFaseDesconectar(null); tentar(conectarGoogle) }}>Conectar Google Agenda</button>
+              <button type="button" className="btn-sec w-full text-sm" onClick={() => { setFaseDesconectar(null); tentar(conectarGoogleParaLimpar) }}>{AVISO_CONECTAR_SO_LIMPAR}</button>
             </>
           ) : !google ? <p className="text-sm text-slate-500">Verificando…</p>
             : google.conectado ? <>
-              <p className={`text-sm ${google.erro ? 'text-red-600' : 'text-emerald-700'}`}>{google.erro ? ( /rate limit|rateLimitExceeded|usageLimits/i.test(google.erro) ? '⚠️ A Google Agenda pediu para esperar (muitas requisições). Você pode tentar de novo em instantes, sem precisar reconectar.' : `⚠️ ${google.erro}`) : '✅ Conectado — sincroniza sozinho a cada 5 min e ao editar.'}</p>
+              <p className={`text-sm ${google.erro ? 'text-red-600' : 'text-emerald-700'}`}>{google.erro ? ( /rate limit|rateLimitExceeded|usageLimits/i.test(google.erro) ? '⚠️ A Google Agenda pediu para esperar (muitas requisições). Você pode tentar de novo em instantes, sem precisar reconectar.' : `⚠️ ${google.erro}`) : google.desconectando ? '⏸️ Conectado — sincronização pausada durante a remoção dos eventos.' : '✅ Conectado — sincroniza sozinho periodicamente e ao editar.'}</p>
               <p className="text-xs text-slate-500">Última sincronização: {quando(google.ultimo_sync)}</p>
+              {google.desconectando && <p className="text-xs text-amber-800">{AVISO_SYNC_PAUSADO}</p>}
               <div className="flex gap-2">
                 <button className="btn-sec flex-1 text-sm" onClick={() => tentar(async () => { await sincronizarGoogle(); carregarGoogle(); onOrfaosMudou() }, 'Sincronizado ✅')}>Sincronizar agora</button>
                 {precisaReconectarGoogle(google.erro) && <button className="btn flex-1 text-sm" onClick={() => tentar(conectarGoogle)}>Reconectar</button>}
@@ -164,7 +172,8 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
                   <p className="text-xs text-slate-700">{msg || 'A remoção foi interrompida. A conta continua conectada.'}</p>
                   <div className="flex flex-col gap-2">
                     <button type="button" className="btn w-full text-sm" onClick={() => removerEDesconectar(!!pendentesDesconectar?.ids.length)}>Tentar de novo</button>
-                    <button type="button" className="btn-sec w-full text-sm" onClick={() => { setFaseDesconectar(null); setMsg('') }}>Fechar</button>
+                    <button type="button" className="btn-sec w-full text-sm" onClick={() => { setFaseDesconectar(null); setMsg('') }}>Fechar (sincronização continua pausada)</button>
+                    <button type="button" className="btn-sec w-full text-sm" onClick={() => tentar(async () => { await retomarSyncGoogle(); setFaseDesconectar(null); setMsg(''); carregarGoogle() }, 'Sincronização retomada. A conta continua conectada.')}>Voltar a sincronizar, sem desconectar</button>
                   </div>
                 </div>
               )}
@@ -197,7 +206,9 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
               </>
             : <>
               <p className="text-sm text-slate-500">Não conectado. Conecte uma vez e pronto: suas atividades vão para a agenda e os eventos aparecem no app.</p>
-              <button className="btn w-full" onClick={() => { setFaseDesconectar(null); tentar(conectarGoogle) }}>Conectar Google Agenda</button></>}
+              <button className="btn w-full" onClick={() => { setFaseDesconectar(null); tentar(conectarGoogle) }}>Conectar Google Agenda</button>
+              <button type="button" className="btn-sec w-full text-sm" onClick={() => { setFaseDesconectar(null); tentar(conectarGoogleParaLimpar) }}>{AVISO_CONECTAR_SO_LIMPAR}</button>
+              <p className="text-xs text-slate-500">Essa opção não volta a enviar suas atividades. Só apaga da Agenda os eventos que o Planner criou e desconecta de novo.</p></>}
         </div>
       </div>
       {msg && <p className="text-sm text-center">{msg}</p>}
