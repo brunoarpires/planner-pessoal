@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 — 01/12/2026
+
+- Quando sai uma versão nova do app, aparece um aviso na aba **Avisos**, com o número da versão e um resumo curto do que mudou.
+- O botão **Atualizar agora** instala a versão nova: ativa o service worker que está esperando, limpa só o cache do app e reinicia. O login e os seus dados não são apagados.
+- Depois de atualizar, o aviso some sozinho e só volta quando houver uma versão ainda mais nova.
+- O app confere se tem novidade ao abrir, ao voltar para a tela e de tempos em tempos.
+
+
 ## 1.3.2 — 01/12/2026
 
 - Enquanto a remoção dos eventos roda (ou fica interrompida), a sincronização automática fica **pausada**, para não recriar o que já saiu.

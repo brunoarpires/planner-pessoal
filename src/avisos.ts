@@ -1,6 +1,6 @@
 /** Montagem pura da lista de avisos do app (sem I/O). Persistência do lido fica em avisos_lidos. */
 
-export type TipoAviso = 'orfaos-google' | 'checklist-pendente' | 'google-erro'
+export type TipoAviso = 'orfaos-google' | 'checklist-pendente' | 'google-erro' | 'atualizacao'
 
 export type Aviso = {
   id: string
@@ -33,8 +33,20 @@ export function avisosAtivos(opts: {
   datasPendentesPassadas: string[]
   orfaos: Array<{ id: string }> | null
   googleErro: string | null
+  atualizacao?: { versao: string; buildId: string; novidades: string } | null
 }): Aviso[] {
   const lista: Aviso[] = []
+  if (opts.atualizacao) {
+    const v = opts.atualizacao
+    lista.push({
+      id: 'atualizacao',
+      tipo: 'atualizacao',
+      titulo: `Nova versão ${v.versao} disponível`,
+      corpo: v.novidades,
+      destino: '#/avisos',
+      assinatura: `${v.versao}:${v.buildId}`,
+    })
+  }
   if (opts.googleErro) {
     lista.push({
       id: 'google-erro',

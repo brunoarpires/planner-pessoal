@@ -14,6 +14,10 @@ O código está aberto (licença MIT) para quem quiser rodar no próprio ambient
 |---|---|---|
 | ![Avisos](docs/screenshots/desktop-avisos.png) | ![Motivo](docs/screenshots/desktop-motivo-checklist.png) | ![Dia no celular](docs/screenshots/mobile-dia-checklist.png) |
 
+| Atualizar o app | Depois de atualizar | Atualizar (celular) |
+|---|---|---|
+| ![Atualizar](docs/screenshots/desktop-aviso-atualizacao.png) | ![Depois](docs/screenshots/desktop-aviso-atualizacao-depois.png) | ![Atualizar no celular](docs/screenshots/mobile-aviso-atualizacao.png) |
+
 | Por que não foi realizada | Atividade compartilhada | Edição compartilhada |
 |---|---|---|
 | ![Não feita](docs/screenshots/desktop-motivo-nao-feito.png) | ![Compartilhada](docs/screenshots/desktop-compartilhada.png) | ![Edição](docs/screenshots/desktop-edicao-compartilhada.png) |
@@ -35,7 +39,7 @@ O app é um PWA (React + TypeScript + Vite + Tailwind) com **Supabase** (Auth, P
 - 🏆 **Pontuação e ranking** mensal da família.
 - 🔔 **Lembretes no celular** (Web Push) e, se o Google Agenda estiver conectado, lembrete por e-mail do próprio Google.
 - 📆 **Sincronização com o Google Agenda:** o planner envia as atividades e importa os eventos da agenda (hoje até 14 dias à frente). Ao **desconectar**, dá para **remover os eventos que o Planner criou** (e os lembretes), com barra de progresso, ou só desconectar. Em Ajustes, se existirem **eventos órfãos** (criados pelo app cuja atividade já não existe), dá para revisar a lista e removê-los com confirmação.
-- 🔔 **Avisos:** aba com os avisos necessários (checklist atrasado, órfãos na Agenda e erro do Google), com contador de não lidos.
+- 🔔 **Avisos:** aba com os avisos necessários (versão nova do app, checklist atrasado, órfãos na Agenda e erro do Google), com contador de não lidos. Quando sai uma versão nova, o botão **Atualizar agora** limpa o cache e reinicia o app, sem apagar o login; o aviso some depois de atualizar e só volta em uma versão mais nova.
 - 👤 **Perfil (Meu dia):** cada pessoa configura nome, início, duração e fim do dia, antecipação dos lembretes, notificações neste aparelho e a conexão com o Google Agenda (detalhes abaixo).
 - 🌙 Tema claro, escuro ou automático; menu inferior no celular e lateral no computador. Instalável como **PWA**.
 
@@ -146,6 +150,13 @@ A sincronização roda ao **abrir o app**, ao **voltar para a aba**, **alguns se
 
 ## Novidades
 
+### v1.4.0 (01/12/2026)
+
+- Quando sai uma versão nova, aparece um aviso na aba **Avisos**, com o número da versão e um resumo curto do que mudou.
+- O botão **Atualizar agora** instala a versão: ativa o service worker que está esperando, limpa só o cache do app e reinicia. O login e os dados não são apagados.
+- Depois de atualizar, o aviso some sozinho e só volta quando houver uma versão ainda mais nova.
+- O app confere se tem novidade ao abrir, ao voltar para a tela e de tempos em tempos.
+
 ### v1.3.2 (01/12/2026)
 
 - Enquanto a remoção roda (ou é interrompida), a sincronização automática fica pausada, para não recriar o que já saiu.
@@ -215,7 +226,7 @@ flowchart TB
 
 ## Stack
 
-React 19, TypeScript, Vite, Tailwind CSS, Supabase (Auth, Postgres com RLS, Edge Functions em Deno, pg_cron), Web Push (VAPID), API do Google Calendar, vite-plugin-pwa (Workbox, `registerType: autoUpdate`, script `push-sw.js`). Testes de pontuação, regras, órfãos e avisos em `scripts/test-regras.mjs`, `scripts/test-google-orfaos.mjs` e `scripts/test-avisos.mjs` (não é Vitest).
+React 19, TypeScript, Vite, Tailwind CSS, Supabase (Auth, Postgres com RLS, Edge Functions em Deno, pg_cron), Web Push (VAPID), API do Google Calendar, vite-plugin-pwa (Workbox, `registerType: prompt`, `/version.json` sem cache, script `push-sw.js`). Testes de pontuação, regras, órfãos, avisos e atualização em `scripts/test-regras.mjs`, `scripts/test-google-orfaos.mjs`, `scripts/test-avisos.mjs` e `scripts/test-atualizacao.mjs` (não é Vitest).
 
 ## Como rodar
 
@@ -227,7 +238,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build
 npm run preview    # http://localhost:4173
-npm test           # regras, limpeza de órfãos e avisos
+npm test           # regras, limpeza de órfãos, avisos e atualização
 ```
 
 ### Instalar no celular
@@ -260,7 +271,7 @@ A cada `git push` o site atualiza.
 ## Testes
 
 ```bash
-npm test    # regras de pontuação/recorrência, limpeza de órfãos e avisos
+npm test    # regras de pontuação/recorrência, limpeza de órfãos, avisos e atualização
 ```
 
 ## Limitações
