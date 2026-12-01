@@ -5,6 +5,7 @@ import { supabase } from './supabase'
 import { api, type Atividade, type Membro } from './api'
 import { agoraNoFuso, fmtData } from './regras'
 import { avisosAtivos, avisosNaoLidos, datasChecklistPendentePassado, type Aviso, type AvisoLido } from './avisos'
+import { aplicarAtualizacao, infoParaAviso, iniciarDetector, VERSAO_INSTALADA, type EstadoAtualizacao } from './atualizacao'
 import { guardarRefreshToken, listarOrfaosGoogle, sincronizarGoogle, statusGoogle, type ResultadoOrfaos, type StatusGoogle } from './google'
 import { CHAVE_INICIAR_LIMPEZA_GOOGLE, deveSincronizarAposGuardarToken } from './google-desconectar'
 import { GuiaNotificacoes } from './components/GuiaNotificacoes'
@@ -36,6 +37,8 @@ export default function App() {
   const [googleStatus, setGoogleStatus] = useState<StatusGoogle | null>(null)
   const [orfaos, setOrfaos] = useState<ResultadoOrfaos | null>(null)
   const [lidos, setLidos] = useState<AvisoLido[]>([])
+  const [estadoAtualizacao, setEstadoAtualizacao] = useState<EstadoAtualizacao>({ publicada: null, swAguardando: false })
+  const [atualizando, setAtualizando] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSessao(data.session))
@@ -61,6 +64,7 @@ export default function App() {
   useEffect(() => { atualizarPendentes() }, [atualizarPendentes])
   const carregarLidos = useCallback(() => { if (uid) api.avisosLidos().then(setLidos).catch(() => setLidos([])) }, [uid])
   useEffect(() => { carregarLidos() }, [carregarLidos])
+  useEffect(() => iniciarDetector(setEstadoAtualizacao), [])
   const carregarOrfaos = useCallback(() => {
     if (!uid) return
     statusGoogle().then((s) => {
@@ -93,12 +97,17 @@ export default function App() {
   }, [aba, carregarOrfaos])
 
   const hoje = relogio.data
+  const infoAtualizacao = useMemo(
+    () => infoParaAviso(VERSAO_INSTALADA, estadoAtualizacao.publicada, estadoAtualizacao.swAguardando),
+    [estadoAtualizacao],
+  )
   const avisos = useMemo(() => avisosAtivos({
     hoje,
     datasPendentesPassadas: datasChecklistPendentePassado(hoje, pendentes),
     orfaos: orfaos?.orfaos ?? null,
     googleErro: googleStatus?.conectado ? (googleStatus.erro || null) : null,
-  }), [hoje, pendentes, orfaos, googleStatus])
+    atualizacao: infoAtualizacao,
+  }), [hoje, pendentes, orfaos, googleStatus, infoAtualizacao])
   const naoLidos = useMemo(() => avisosNaoLidos(avisos, lidos), [avisos, lidos])
   const idsNaoLidos = useMemo(() => new Set(naoLidos.map((a) => a.id)), [naoLidos])
 
@@ -112,6 +121,12 @@ export default function App() {
   }
   const marcarTodos = async () => {
     try { await api.marcarAvisosLidos(avisos.map((a) => ({ aviso_id: a.id, assinatura: a.assinatura }))); await carregarLidos() } catch { /* tabela ainda não publicada */ }
+  }
+  const atualizarApp = async () => {
+    const aviso = avisos.find((a) => a.tipo === 'atualizacao')
+    if (aviso) await marcarLido(aviso)
+    setAtualizando(true)
+    try { await aplicarAtualizacao() } catch { setAtualizando(false) }
   }
 
   if (sessao === undefined || (sessao && eu === undefined)) return <div className="min-h-dvh flex items-center justify-center text-slate-400">Carregando…</div>
@@ -140,7 +155,7 @@ export default function App() {
       <main className="max-w-xl mx-auto p-4">
         {aba === 'dia' && <Dia eu={eu} hoje={hoje} pendentes={pendentes} atualizarPendentes={atualizarPendentes} versaoSync={versaoSync} dataInicial={rota.dataDia} />}
         {aba === 'mes' && <Mes eu={eu} hoje={hoje} />}
-        {aba === 'avisos' && <Avisos avisos={avisos} idsNaoLidos={idsNaoLidos} onAbrir={abrirAviso} onMarcarTodos={marcarTodos} />}
+        {aba === 'avisos' && <Avisos avisos={avisos} idsNaoLidos={idsNaoLidos} onAbrir={abrirAviso} onMarcarTodos={marcarTodos} onAtualizar={atualizarApp} atualizando={atualizando} />}
         {aba === 'ajustes' && <Ajustes eu={eu} onMudou={carregarEu} orfaos={orfaos} onOrfaosMudou={carregarOrfaos} destaqueOrfaos={rota.destaqueAjustes === 'orfaos'} />}
       </main>
       <nav className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
