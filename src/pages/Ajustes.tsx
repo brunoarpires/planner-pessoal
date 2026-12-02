@@ -103,7 +103,7 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
         {toast && <div role="status" className={`fixed left-4 right-4 bottom-24 z-50 rounded-xl px-4 py-3 text-sm text-white shadow-lg text-center ${toast.ok ? 'bg-emerald-600' : 'bg-red-600'}`}>{toast.txt}</div>}
       </div>
       <div className="card space-y-2"><h2 className="font-semibold">Integrações</h2>
-        <button className="btn-sec w-full" onClick={() => tentar(ativarPush)}>🔔 Ativar notificações neste aparelho</button>
+        <button className="btn-sec w-full" onClick={() => tentar(() => ativarPush({ renovar: true }))}>🔔 Ativar notificações neste aparelho</button>
         <div className="rounded-xl border border-slate-200 p-3 space-y-2">
           <div className="font-medium">📅 Google Agenda</div>
           {faseDesconectar === 'removendo' ? (

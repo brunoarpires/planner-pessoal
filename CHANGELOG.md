@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 — 02/12/2026
+
+- Correção das **notificações no celular**: se o FCM já tiver recusado a inscrição (404/410) e o servidor apagado a linha, o app deixa de regravar o endpoint morto e cria uma inscrição nova (também na primeira abertura após esta versão).
+- Em Ajustes, **Ativar notificações neste aparelho** força a renovação.
+- A Edge Function `lembretes` só marca o lembrete como enviado se o push for aceito; em falha libera para tentar de novo na janela do lembrete e registra `push ok` / `push falhou` nos logs.
+
 ## 1.5.0 — 02/12/2026
 
 - Na criação de atividade, o lembrete padrão é **Celular**.
