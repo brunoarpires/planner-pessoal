@@ -147,13 +147,13 @@ await t('cenário completo: aviso some após aplicar e só volta com versão mai
   // Simula o recarregamento: o app lê de novo o version.json, que agora é o mesmo da build instalada.
   assert.equal(deveExibirAvisoAtualizacao(instaladaAgora, publicadaAgora), false)
   assert.equal(infoParaAviso(instaladaAgora, publicadaAgora), null)
-  publicadaAgora = { versao: '1.5.0', buildId: 'ccc', novidades: 'Resumo da 1.5.0.' }
+  publicadaAgora = { versao: '1.5.1', buildId: 'ccc', novidades: 'Resumo da 1.5.1.' }
   assert.equal(deveExibirAvisoAtualizacao(instaladaAgora, publicadaAgora), true)
-  assert.equal(infoParaAviso(instaladaAgora, publicadaAgora).versao, '1.5.0')
+  assert.equal(infoParaAviso(instaladaAgora, publicadaAgora).versao, '1.5.1')
 })
 
-await t('VERSAO_APP desta entrega é 1.5.0', () => {
-  assert.equal(VERSAO_APP, '1.5.0')
+await t('VERSAO_APP desta entrega é 1.5.1', () => {
+  assert.equal(VERSAO_APP, '1.5.1')
 })
 
 console.log(`\n${n} testes atualizacao ok`)

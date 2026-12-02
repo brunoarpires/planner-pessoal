@@ -17,22 +17,38 @@ function agora(fuso: string) {
 }
 const min = (h: string) => { const [a, b] = h.split(':').map(Number); return a * 60 + b }
 
-async function jaEnviado(chave: string) {
+/** Reserva atômica a chave (insert). true = nós ficamos com o envio; false = já estava marcada. */
+async function reivindicar(chave: string) {
   const { error } = await db.from('lembretes_enviados').insert({ chave })
-  return !!error // conflito de chave = já enviado
+  return !error
+}
+/** Libera a reserva para tentar de novo no próximo ciclo (ex.: push falhou / sem inscrição). */
+async function liberar(chave: string) {
+  await db.from('lembretes_enviados').delete().eq('chave', chave)
 }
 
-async function push(userId: string, title: string, body: string, tag: string) {
-  if (!env('VAPID_PRIVATE_KEY')) return
+type Res = { ok: number; falhas: number; inscricoes: number }
+const stats = { ok: 0, falhas: 0, semInscricao: 0 }
+
+async function push(userId: string, title: string, body: string, tag: string): Promise<Res> {
+  if (!env('VAPID_PRIVATE_KEY')) { console.error('VAPID_PRIVATE_KEY ausente'); return { ok: 0, falhas: 0, inscricoes: 0 } }
   const { data } = await db.from('push_inscricoes').select('*').eq('user_id', userId)
-  await Promise.all((data ?? []).map(async (s) => {
+  const subs = data ?? []
+  if (!subs.length) { stats.semInscricao++; console.warn(`push sem inscrição user=${userId} tag=${tag}`) }
+  let ok = 0, falhas = 0
+  await Promise.all(subs.map(async (s) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, tag, url: APP }), { urgency: 'high', TTL: 900 })
+      const r = await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, tag, url: APP }), { urgency: 'high', TTL: 900 })
+      ok++; console.log(`push ok user=${userId} status=${r.statusCode} sub=${s.id} tag=${tag}`)
     } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode
-      if (code === 404 || code === 410) await db.from('push_inscricoes').delete().eq('id', s.id)
+      falhas++
+      const err = e as { statusCode?: number; body?: string; message?: string }
+      console.error(`push falhou user=${userId} status=${err.statusCode ?? '-'} sub=${s.id} tag=${tag} body=${String(err.body ?? err.message ?? '').slice(0, 300)}`)
+      if (err.statusCode === 404 || err.statusCode === 410) await db.from('push_inscricoes').delete().eq('id', s.id)
     }
   }))
+  stats.ok += ok; stats.falhas += falhas
+  return { ok, falhas, inscricoes: subs.length }
 }
 
 Deno.serve(async (req) => {
@@ -41,13 +57,14 @@ Deno.serve(async (req) => {
   if (req.headers.get('Authorization') !== `Bearer ${env('CRON_SECRET')}`) return new Response('não autorizado', { status: 401 })
   if (env('VAPID_PRIVATE_KEY')) webpush.setVapidDetails(env('VAPID_SUBJECT') || 'mailto:admin@example.com', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'))
 
+  stats.ok = 0; stats.falhas = 0; stats.semInscricao = 0
   const { data: membros } = await db.from('membros').select('*')
   let enviados = 0
   // Fila de avisos (ex.: atividade compartilhada com você)
   const { data: fila } = await db.from('notificacoes').select('*').order('criado_em').limit(200)
   for (const n of fila ?? []) {
-    const m = (membros ?? []).find((x) => x.user_id === n.user_id)
-    { await push(n.user_id, n.titulo, n.corpo, `notif-${n.id}`); enviados++ }
+    const r = await push(n.user_id, n.titulo, n.corpo, `notif-${n.id}`)
+    if (r.ok > 0) enviados++
     await db.from('notificacoes').delete().eq('id', n.id)
   }
   for (const m of membros ?? []) {
@@ -59,22 +76,31 @@ Deno.serve(async (req) => {
       if (!a.hora || a.status_pessoal || a.lembrete_canal === 'nenhum' || a.lembrete_canal === 'email') continue
       const c = a.lembrete_canal ?? 'celular'
       const falta = min(a.hora) - agoraMin
-      if (falta >= 0 && falta <= m.lembrete_min && !(await jaEnviado(`ativ:${a.id}`))) {
+      // Só celular/ambos usam push aqui; o `if` (não `continue`) deixa o laço seguir para o fim do dia.
+      if (falta >= 0 && falta <= m.lembrete_min && (c === 'celular' || c === 'ambos')) {
+        const chave = `ativ:${a.id}`
+        if (!(await reivindicar(chave))) continue
         const txt = `${a.titulo} às ${a.hora.slice(0, 5)}`
-        if ((c === 'celular' || c === 'ambos')) await push(m.user_id, '⏰ Próxima atividade', txt, a.id)
-        enviados++
+        const r = await push(m.user_id, '⏰ Próxima atividade', txt, a.id)
+        // Só mantém a marca se ao menos um aparelho aceitou; senão libera para tentar de novo
+        // no próximo minuto (dentro da janela de lembrete_min), após renovar a inscrição.
+        if (r.ok > 0) enviados++
+        else await liberar(chave)
       }
     }
-    // 2) Fim do dia com checklist incompleto (avisa 30 min antes e no horário)
+    // 2) Fim do dia com checklist incompleto (avisa 30 min antes e no horário; janela de 15 min para retry)
     const pend = (ativs ?? []).filter((a) => !a.status_pessoal).length
     const fim = min(m.fim_dia)
     for (const [antes, rot] of [[30, 'em 30 minutos'], [0, 'agora']] as const) {
-      if (pend && agoraMin >= fim - antes && !(await jaEnviado(`fim:${m.user_id}:${hoje}:${antes}`))) {
+      const chaveFim = `fim:${m.user_id}:${hoje}:${antes}`
+      if (pend && agoraMin >= fim - antes && agoraMin <= fim - antes + 15) {
+        if (!(await reivindicar(chaveFim))) continue
         const txt = `Seu dia fecha ${rot}: ${pend} atividade(s) sem checklist. Você pode marcar ou ajustar depois no app.`
-        await push(m.user_id, '📋 Feche seu checklist', txt, `fim-${hoje}`)
-        enviados++
+        const r = await push(m.user_id, '📋 Feche seu checklist', txt, `fim-${hoje}`)
+        if (r.ok > 0) enviados++
+        else await liberar(chaveFim)
       }
     }
   }
-  return Response.json({ ok: true, enviados })
+  return Response.json({ ok: true, enviados, push: stats })
 })
