@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     // 1) Lembrete antes de cada atividade
     for (const a of ativs ?? []) {
       if (!a.hora || a.status_pessoal || a.lembrete_canal === 'nenhum' || a.lembrete_canal === 'email') continue
-      const c = a.lembrete_canal ?? 'ambos'
+      const c = a.lembrete_canal ?? 'celular'
       const falta = min(a.hora) - agoraMin
       if (falta >= 0 && falta <= m.lembrete_min && !(await jaEnviado(`ativ:${a.id}`))) {
         const txt = `${a.titulo} às ${a.hora.slice(0, 5)}`

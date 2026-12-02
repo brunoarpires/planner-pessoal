@@ -14,7 +14,7 @@ export function NovaAtividade({ data: dataInicial, eu, planejado, onCriou, onFec
   const [data, setData] = useState(dataInicial)
   const [titulo, setTitulo] = useState(''), [hora, setHora] = useState(''), [obs, setObs] = useState('')
   const [cats] = useCategorias(), [cat, setCat] = useState<string | null>(null), [sub, setSub] = useState<string | null>(null)
-  const [dur, setDur] = useState(DURACAO_PADRAO), [canal, setCanal] = useState<Canal>('ambos')
+  const [dur, setDur] = useState(DURACAO_PADRAO), [canal, setCanal] = useState<Canal>('celular')
   const [comp, setComp] = useState(false), [todaFam, setTodaFam] = useState(true), [escolhidos, setEscolhidos] = useState<string[]>([])
   const [membros, setMembros] = useState<Membro[]>([]), [planFam, setPlanFam] = useState<Record<string, number> | null>(null)
   useEffect(() => { api.membros().then(setMembros).catch(() => {}) }, [])

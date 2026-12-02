@@ -36,10 +36,11 @@ export const api = {
     return ok(await supabase.from('atividades').select('*').eq('user_id', uid).is('status_pessoal', null).order('data')) as Atividade[]
   },
   async criar(a: Partial<Atividade>) { return ok(await supabase.from('atividades').insert(a).select().single()) as Atividade },
-  async criarCompartilhada(a: { data: string; hora: string | null; titulo: string; observacao: string | null; duracao_min: number; categoria_id: string | null; subcategoria_id: string | null }, participantes: string[], todaFamilia: boolean, canal = 'ambos') {
+  async criarCompartilhada(a: { data: string; hora: string | null; titulo: string; observacao: string | null; duracao_min: number; categoria_id: string | null; subcategoria_id: string | null }, participantes: string[], todaFamilia: boolean, canal = 'celular') {
     const g = ok(await supabase.rpc('criar_compartilhada', { p_data: a.data, p_hora: a.hora, p_titulo: a.titulo, p_observacao: a.observacao, p_duracao: a.duracao_min, p_categoria: a.categoria_id, p_subcategoria: a.subcategoria_id, p_participantes: participantes, p_toda_familia: todaFamilia })) as string
-    // canal é pessoal: aplica na cópia de quem criou; demais participantes começam em 'ambos' e ajustam a sua
-    if (canal !== 'ambos') { const { data: u } = await supabase.auth.getUser(); await supabase.from('atividades').update({ lembrete_canal: canal }).eq('grupo_id', g).eq('user_id', u.user!.id) }
+    // canal é pessoal: aplica na cópia de quem criou; demais participantes usam o default do banco (celular) e ajustam a sua
+    const { data: u } = await supabase.auth.getUser()
+    await supabase.from('atividades').update({ lembrete_canal: canal }).eq('grupo_id', g).eq('user_id', u.user!.id)
     return g
   },
   /** Minutos planejados por pessoa da família num dia. */
@@ -98,7 +99,7 @@ export const api = {
       } else {
         const umaVez = async (o: (typeof ok_)[number]) => {
           const g = ok(await supabase.rpc('criar_compartilhada_rec', { p_data: o.data, p_hora: o.hora, p_titulo: base.titulo, p_observacao: base.observacao, p_duracao: base.duracao_min, p_categoria: base.categoria_id, p_subcategoria: base.subcategoria_id, p_participantes: parts, p_toda_familia: m.toda_familia, p_rec: rec.id })) as string
-          if (m.lembrete_canal !== 'ambos') await supabase.from('atividades').update({ lembrete_canal: m.lembrete_canal }).eq('grupo_id', g).eq('user_id', eu.user_id)
+          if (m.lembrete_canal) await supabase.from('atividades').update({ lembrete_canal: m.lembrete_canal }).eq('grupo_id', g).eq('user_id', eu.user_id)
         }
         for (let i = 0; i < ok_.length; i += 6) {
           if (i > 0) { const at = ok(await supabase.from('recorrencias').select('ativo').eq('id', rec.id).maybeSingle()) as { ativo: boolean } | null; if (!at?.ativo) break } // série encerrada no meio: para
