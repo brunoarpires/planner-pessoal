@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 — 02/12/2026
+
+- Na criação de atividade, o lembrete padrão é **Celular**.
+- A opção **Ambos** saiu do seletor (criação e edição). Continuam disponíveis Celular, Email e Nenhum.
+- Registros antigos com Ambos seguem válidos; o default do banco passa a ser Celular.
+
 ## 1.4.0 — 01/12/2026
 
 - Quando sai uma versão nova do app, aparece um aviso na aba **Avisos**, com o número da versão e um resumo curto do que mudou.

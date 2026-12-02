@@ -55,7 +55,7 @@ export function AtividadeItem({ a, onMudou, editavel, podeExcluir, planejadoOutr
   const livre = livreBase
   const comum = livreBase && podeComum
   // Rascunho da edição: nada é gravado até "Salvar alterações"
-  const ini = () => ({ titulo: a.titulo, data: a.data, hora: a.hora ? a.hora.slice(0, 5) : '', dur: a.duracao_min, canal: (a.lembrete_canal ?? 'ambos') as Canal, cat: a.categoria_id, sub: a.subcategoria_id, obs: a.observacao || '', txt: a.status_texto || '' })
+  const ini = () => ({ titulo: a.titulo, data: a.data, hora: a.hora ? a.hora.slice(0, 5) : '', dur: a.duracao_min, canal: (a.lembrete_canal ?? 'celular') as Canal, cat: a.categoria_id, sub: a.subcategoria_id, obs: a.observacao || '', txt: a.status_texto || '' })
   const [ed, setEd] = useState(ini)
   const [gravando, setGravando] = useState(false), [okMsg, setOkMsg] = useState('')
   useEffect(() => { setEd(ini()); setTxt(a.status_texto || '') }, [a]) // eslint-disable-line
@@ -69,7 +69,7 @@ export function AtividadeItem({ a, onMudou, editavel, podeExcluir, planejadoOutr
       if (ed.obs !== (a.observacao || '')) c.observacao = ed.obs || null
     }
     if (livre) {
-      if (ed.canal !== (a.lembrete_canal ?? 'ambos')) c.lembrete_canal = ed.canal
+      if (ed.canal !== (a.lembrete_canal ?? 'celular')) c.lembrete_canal = ed.canal
       if (txt !== (a.status_texto || '')) c.status_texto = txt || null
     }
     return c

@@ -416,7 +416,7 @@ async function sincronizar(userId: string, refresh: string, fuso: string, forcar
       description: [a.observacao, a.status_texto, '— Planner Diário'].filter(Boolean).join('\n'),
       start: { dateTime: `${a.data}T${ini}:00`, timeZone: fuso }, end: { dateTime: `${a.data}T${fim}:00`, timeZone: fuso },
       extendedProperties: { private: { plannerId: a.id } },
-      reminders: { useDefault: false, overrides: ({ email: [{ method: 'email', minutes: LM }], ambos: [{ method: 'email', minutes: LM }, { method: 'popup', minutes: LM }], celular: [{ method: 'popup', minutes: LM }], nenhum: [] } as Record<string, unknown[]>)[a.lembrete_canal ?? 'ambos'] ?? [] },
+      reminders: { useDefault: false, overrides: ({ email: [{ method: 'email', minutes: LM }], ambos: [{ method: 'email', minutes: LM }, { method: 'popup', minutes: LM }], celular: [{ method: 'popup', minutes: LM }], nenhum: [] } as Record<string, unknown[]>)[a.lembrete_canal ?? 'celular'] ?? [] },
     })
     let ev = a.google_event_id ? await G(`/events/${a.google_event_id}`, { method: 'PATCH', body: corpo }) : null
     if (!ev) ev = await G('/events', { method: 'POST', body: corpo })

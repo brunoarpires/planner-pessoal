@@ -10,6 +10,10 @@ O código está aberto (licença MIT) para quem quiser rodar no próprio ambient
 |---|---|---|
 | ![Dia](docs/screenshots/desktop-dia-checklist.png) | ![Recorrência](docs/screenshots/desktop-recorrencia.png) | ![Mês](docs/screenshots/mobile-mes-ranking.png) |
 
+| Lembrete (Celular padrão) |
+|---|
+| ![Lembrete](docs/screenshots/desktop-lembrete-celular.png) |
+
 | Avisos | Como foi a atividade | Dia (celular) |
 |---|---|---|
 | ![Avisos](docs/screenshots/desktop-avisos.png) | ![Motivo](docs/screenshots/desktop-motivo-checklist.png) | ![Dia no celular](docs/screenshots/mobile-dia-checklist.png) |
@@ -62,7 +66,7 @@ O fuso usado pelo app para “agora” e para o fechamento do dia vem do cadastr
 - **Ativar notificações neste aparelho:** cadastra este navegador para **Web Push**. Sem essa ativação neste aparelho, o canal “celular” da atividade não chega aqui.
 - **Google Agenda:** conectar, reconectar, desconectar e **Sincronizar agora**. Depois de conectado, o app mostra a data da última sincronização. Ao **desconectar**, dá para **remover os eventos que o Planner criou** (primeiro o app apaga esses eventos e os lembretes, mostra a barra de progresso “X de Y eventos (NN%)” e só então desconecta) ou **manter os eventos e só desconectar**. Compromissos pessoais não são alterados. Se o acesso expirar ou parte das exclusões falhar, a conta permanece conectada e a mensagem explica que os eventos podem ter ficado. Se houver eventos órfãos criados pelo planner, aparece também a opção de revisar e removê-los (só esses; os outros compromissos da Agenda não entram). Os lembretes por e-mail das atividades passam pelo Google Agenda (veja *Lembretes*), então é preciso conectar a agenda para usar o canal “e-mail”.
 
-O canal do lembrete **não é um interruptor geral do perfil**. Em cada atividade a pessoa escolhe **celular**, **e-mail**, **ambos** ou **nenhum**. O canal é pessoal: na tarefa compartilhada, quem cria aplica a escolha na própria cópia; os demais começam em “ambos” e ajustam a sua.
+O canal do lembrete **não é um interruptor geral do perfil**. Em cada atividade a pessoa escolhe **celular** (padrão na criação), **e-mail** ou **nenhum**. A opção **ambos** saiu da UI na v1.5.0 (registros antigos com ambos continuam válidos). O canal é pessoal: na tarefa compartilhada, quem cria aplica a escolha na própria cópia; os demais começam no default do banco (celular) e ajustam a sua.
 
 ### Família e participantes
 
@@ -134,7 +138,7 @@ O ranking do mês (e a tela do mês) usa essa pontuação, calculada no servidor
 Há dois caminhos **distintos** — um no celular, outro no Google Agenda. **Não há envio de e-mail pelo próprio app** (não há integração com serviço de e-mail transacional).
 
 - **Celular (Web Push):** uma Edge Function (`lembretes`), disparada pelo **pg_cron a cada 5 minutos**, envia o aviso no navegador em que a pessoa ativou as notificações. Usa o horário da atividade menos os minutos do perfil, no fuso do membro. Se o canal da atividade for só “e-mail” ou “nenhum”, essa function **não** manda push. No fim do dia, avisa **30 minutos antes** e **no horário** de fechamento se ainda houver item sem checklist.
-- **E-mail:** vem do **lembrete do evento no Google Agenda** (popup, e-mail ou ambos, conforme o canal), com a mesma antecedência configurada no perfil. Sem Agenda conectada, o canal “e-mail” não tem efeito.
+- **E-mail:** vem do **lembrete do evento no Google Agenda** (e-mail e/ou popup, conforme o canal), com a mesma antecedência configurada no perfil. Sem Agenda conectada, o canal “e-mail” não tem efeito.
 
 ## Google Agenda
 
@@ -149,6 +153,12 @@ A sincronização roda ao **abrir o app**, ao **voltar para a aba**, **alguns se
 
 
 ## Novidades
+
+### v1.5.0 (02/12/2026)
+
+- Na criação de atividade, o lembrete padrão é **Celular**.
+- A opção **Ambos** saiu do seletor (criação e edição). Continuam disponíveis Celular, Email e Nenhum.
+- Registros antigos com Ambos seguem válidos; o default do banco passa a ser Celular.
 
 ### v1.4.0 (01/12/2026)
 

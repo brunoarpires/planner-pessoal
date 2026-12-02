@@ -152,8 +152,8 @@ await t('cenário completo: aviso some após aplicar e só volta com versão mai
   assert.equal(infoParaAviso(instaladaAgora, publicadaAgora).versao, '1.5.0')
 })
 
-await t('VERSAO_APP desta entrega é 1.4.0', () => {
-  assert.equal(VERSAO_APP, '1.4.0')
+await t('VERSAO_APP desta entrega é 1.5.0', () => {
+  assert.equal(VERSAO_APP, '1.5.0')
 })
 
 console.log(`\n${n} testes atualizacao ok`)
