@@ -137,7 +137,7 @@ O ranking do mês (e a tela do mês) usa essa pontuação, calculada no servidor
 
 Há dois caminhos **distintos** — um no celular, outro no Google Agenda. **Não há envio de e-mail pelo próprio app** (não há integração com serviço de e-mail transacional).
 
-- **Celular (Web Push):** uma Edge Function (`lembretes`), disparada pelo **pg_cron a cada 5 minutos**, envia o aviso no navegador em que a pessoa ativou as notificações. Usa o horário da atividade menos os minutos do perfil, no fuso do membro. Se o canal da atividade for só “e-mail” ou “nenhum”, essa function **não** manda push. No fim do dia, avisa **30 minutos antes** e **no horário** de fechamento se ainda houver item sem checklist. Se o FCM recusar a inscrição (404/410) e o servidor apagar a linha, o app renova a inscrição na abertura (ou pelo botão em Ajustes) em vez de regravar o endpoint morto; o lembrete só é marcado como enviado se o push for aceito.
+- **Celular (Web Push):** uma Edge Function (`lembretes`), disparada pelo **pg_cron a cada 5 minutos**, envia o aviso no navegador em que a pessoa ativou as notificações. Usa o horário da atividade menos os minutos do perfil, no fuso do membro. Se o canal da atividade for só “e-mail” ou “nenhum”, essa function **não** manda push. No fim do dia, avisa **30 minutos antes** e **no horário** de fechamento se ainda houver item sem checklist. Se o FCM recusar a inscrição (404/410) e o servidor apagar a linha, o app renova a inscrição na abertura (ou pelo botão em Ajustes) em vez de regravar o endpoint morto; o lembrete só é marcado como enviado se o push for aceito. **Tempo de espera da notificação** (v1.5.2): administradores podem configurar em Ajustes por quanto tempo a notificação fica esperando quando o celular está sem internet (padrão: 15 minutos). Se a internet voltar antes, a notificação aparece; se não, é descartada. Valor armazenado em `familias.notificacao_ttl_min`.
 - **E-mail:** vem do **lembrete do evento no Google Agenda** (e-mail e/ou popup, conforme o canal), com a mesma antecedência configurada no perfil. Sem Agenda conectada, o canal “e-mail” não tem efeito.
 
 ## Google Agenda
@@ -153,6 +153,10 @@ A sincronização roda ao **abrir o app**, ao **voltar para a aba**, **alguns se
 
 
 ## Novidades
+
+### v1.5.2 (03/12/2026)
+
+- Administradores podem configurar, em Ajustes, por quanto tempo a notificação espera quando o celular está sem internet (padrão: 15 minutos). Se a internet voltar antes, ela aparece; se o tempo acabar antes, ela não aparece mais. É diferente de "Lembrar antes da atividade".
 
 ### v1.5.1 (02/12/2026)
 

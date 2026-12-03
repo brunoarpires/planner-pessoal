@@ -1,9 +1,9 @@
 /** Versão instalada nesta build. A cada publicação, atualize a versão e o texto curto de novidades. */
 
-export const VERSAO_APP = '1.5.1'
+export const VERSAO_APP = '1.5.2'
 
 export const NOVIDADES_APP =
-  'Correção das notificações no celular: a inscrição push é renovada quando o servidor a recusou.'
+  'Administradores podem configurar por quanto tempo a notificação espera quando o celular está sem internet.'
 
 export type InfoVersao = {
   versao: string
