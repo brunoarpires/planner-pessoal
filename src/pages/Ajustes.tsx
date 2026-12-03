@@ -19,8 +19,9 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
   const [toast, setToast] = useState<{ ok: boolean; txt: string } | null>(null), [salvando, setSalvando] = useState(false)
   const [msg, setMsg] = useState(''), [google, setGoogle] = useState<StatusGoogle | null>(null)
   const [familia, setFamilia] = useState<Familia | null>(null), [membros, setMembros] = useState<Membro[]>([])
+  const [ttlMin, setTtlMin] = useState('')
   const admin = eu.papel === 'administrador'
-  const carregarFam = () => { api.familia().then(setFamilia); api.membros().then(setMembros) }
+  const carregarFam = () => { api.familia().then((f) => { setFamilia(f); if (f) setTtlMin(String(f.notificacao_ttl_min)) }); api.membros().then(setMembros) }
   useEffect(carregarFam, [])
   const carregarGoogle = () => { statusGoogle().then(setGoogle) }
   useEffect(carregarGoogle, [])
@@ -102,6 +103,35 @@ export function Ajustes({ eu, onMudou, orfaos, onOrfaosMudou, destaqueOrfaos }: 
         }}>{salvando ? 'Salvando…' : 'Salvar'}</button>
         {toast && <div role="status" className={`fixed left-4 right-4 bottom-24 z-50 rounded-xl px-4 py-3 text-sm text-white shadow-lg text-center ${toast.ok ? 'bg-emerald-600' : 'bg-red-600'}`}>{toast.txt}</div>}
       </div>
+      {admin && familia && (
+        <div className="card space-y-3">
+          <h2 className="font-semibold">Configurações da Família</h2>
+          <div>
+            <label className="lbl">Se o celular estiver sem internet, por quanto tempo esperar a notificação (minutos)</label>
+            <p className="text-xs text-slate-500 mb-2">Quando o lembrete é enviado e o celular está sem internet, a notificação fica esperando por esse tempo. Se a internet voltar antes, ela aparece. Se esse tempo acabar antes, ela não aparece mais. Isso é diferente de "Lembrar antes da atividade", que define a antecedência do envio.</p>
+            <input 
+              type="text" 
+              inputMode="numeric" 
+              pattern="[0-9]*" 
+              maxLength={5} 
+              className="inp" 
+              value={ttlMin} 
+              onChange={(e) => setTtlMin(e.target.value.replace(/\D/g, ''))} 
+            />
+          </div>
+          <button className="btn w-full" disabled={salvando} onClick={async () => {
+            const t = Number(ttlMin)
+            if (!ttlMin || t < 1 || t > 40320) return setToast({ ok: false, txt: 'O tempo de espera deve estar entre 1 e 40320 minutos (28 dias).' })
+            setSalvando(true); setToast(null)
+            try {
+              const f = await api.salvarConfigFamilia(familia.id, { notificacao_ttl_min: t })
+              setTtlMin(String(f.notificacao_ttl_min))
+              setToast({ ok: true, txt: `Salvo ✅ (espera ${f.notificacao_ttl_min} min)` })
+            } catch (e) { setToast({ ok: false, txt: (e as Error).message }) } 
+            finally { setSalvando(false); setTimeout(() => setToast(null), 4000) }
+          }}>{salvando ? 'Salvando…' : 'Salvar configuração da família'}</button>
+        </div>
+      )}
       <div className="card space-y-2"><h2 className="font-semibold">Integrações</h2>
         <button className="btn-sec w-full" onClick={() => tentar(() => ativarPush({ renovar: true }))}>🔔 Ativar notificações neste aparelho</button>
         <div className="rounded-xl border border-slate-200 p-3 space-y-2">

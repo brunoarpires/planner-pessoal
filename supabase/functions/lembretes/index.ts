@@ -30,7 +30,7 @@ async function liberar(chave: string) {
 type Res = { ok: number; falhas: number; inscricoes: number }
 const stats = { ok: 0, falhas: 0, semInscricao: 0 }
 
-async function push(userId: string, title: string, body: string, tag: string): Promise<Res> {
+async function push(userId: string, title: string, body: string, tag: string, ttlSeconds: number): Promise<Res> {
   if (!env('VAPID_PRIVATE_KEY')) { console.error('VAPID_PRIVATE_KEY ausente'); return { ok: 0, falhas: 0, inscricoes: 0 } }
   const { data } = await db.from('push_inscricoes').select('*').eq('user_id', userId)
   const subs = data ?? []
@@ -38,7 +38,7 @@ async function push(userId: string, title: string, body: string, tag: string): P
   let ok = 0, falhas = 0
   await Promise.all(subs.map(async (s) => {
     try {
-      const r = await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, tag, url: APP }), { urgency: 'high', TTL: 900 })
+      const r = await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title, body, tag, url: APP }), { urgency: 'high', TTL: ttlSeconds })
       ok++; console.log(`push ok user=${userId} status=${r.statusCode} sub=${s.id} tag=${tag}`)
     } catch (e) {
       falhas++
@@ -59,17 +59,25 @@ Deno.serve(async (req) => {
 
   stats.ok = 0; stats.falhas = 0; stats.semInscricao = 0
   const { data: membros } = await db.from('membros').select('*')
+  // Carrega TTL (minutos) de cada família para converter em segundos
+  const { data: familias } = await db.from('familias').select('id,notificacao_ttl_min')
+  const ttlPorFamilia: Record<string, number> = {}
+  for (const f of familias ?? []) ttlPorFamilia[f.id] = (f.notificacao_ttl_min ?? 15) * 60 // min → seg
   let enviados = 0
   // Fila de avisos (ex.: atividade compartilhada com você)
   const { data: fila } = await db.from('notificacoes').select('*').order('criado_em').limit(200)
   for (const n of fila ?? []) {
-    const r = await push(n.user_id, n.titulo, n.corpo, `notif-${n.id}`)
+    // notificações usam TTL da família do destinatário
+    const membroNotif = membros?.find((x) => x.user_id === n.user_id)
+    const ttl = membroNotif ? (ttlPorFamilia[membroNotif.familia_id] ?? 900) : 900
+    const r = await push(n.user_id, n.titulo, n.corpo, `notif-${n.id}`, ttl)
     if (r.ok > 0) enviados++
     await db.from('notificacoes').delete().eq('id', n.id)
   }
   for (const m of membros ?? []) {
     const { data: hoje, min: agoraMin } = agora(m.fuso)
     const { data: ativs } = await db.from('atividades').select('id,titulo,hora,status_pessoal,lembrete_canal').eq('user_id', m.user_id).eq('data', hoje)
+    const ttl = ttlPorFamilia[m.familia_id] ?? 900
 
     // 1) Lembrete antes de cada atividade
     for (const a of ativs ?? []) {
@@ -81,7 +89,7 @@ Deno.serve(async (req) => {
         const chave = `ativ:${a.id}`
         if (!(await reivindicar(chave))) continue
         const txt = `${a.titulo} às ${a.hora.slice(0, 5)}`
-        const r = await push(m.user_id, '⏰ Próxima atividade', txt, a.id)
+        const r = await push(m.user_id, '⏰ Próxima atividade', txt, a.id, ttl)
         // Só mantém a marca se ao menos um aparelho aceitou; senão libera para tentar de novo
         // no próximo minuto (dentro da janela de lembrete_min), após renovar a inscrição.
         if (r.ok > 0) enviados++
@@ -96,7 +104,7 @@ Deno.serve(async (req) => {
       if (pend && agoraMin >= fim - antes && agoraMin <= fim - antes + 15) {
         if (!(await reivindicar(chaveFim))) continue
         const txt = `Seu dia fecha ${rot}: ${pend} atividade(s) sem checklist. Você pode marcar ou ajustar depois no app.`
-        const r = await push(m.user_id, '📋 Feche seu checklist', txt, `fim-${hoje}`)
+        const r = await push(m.user_id, '📋 Feche seu checklist', txt, `fim-${hoje}`, ttl)
         if (r.ok > 0) enviados++
         else await liberar(chaveFim)
       }

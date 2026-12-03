@@ -14,7 +14,7 @@ export interface Modelo { titulo: string; observacao: string | null; duracao_min
 export interface Recorrencia extends RegraRec { id: string; criador: string; familia_id: string; gerado_ate: string | null; gerados: number; modelo: Modelo; ativo: boolean }
 export interface Grupo { id: string; criador: string; toda_familia: boolean }
 export interface Categoria { id: string; familia_id: string | null; pai_id: string | null; nome: string; emoji: string | null; cor: string | null; ordem: number }
-export interface Familia { id: string; nome: string; codigo_convite: string }
+export interface Familia { id: string; nome: string; codigo_convite: string; notificacao_ttl_min: number }
 
 const gerando = new Set<string>()
 const ok = <T,>(r: { data: T; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data }
@@ -23,6 +23,11 @@ export const api = {
   async eu(uid: string) { return ok(await supabase.from('membros').select('*').eq('user_id', uid).maybeSingle()) as Membro | null },
   async familia() { return ok(await supabase.from('familias').select('*').maybeSingle()) as Familia | null },
   async membros() { return ok(await supabase.from('membros').select('*').order('nome')) as Membro[] },
+  async salvarConfigFamilia(familiaId: string, c: Partial<Familia>) {
+    const r = ok(await supabase.from('familias').update(c).eq('id', familiaId).select()) as Familia[]
+    if (!r.length) throw new Error('Não foi possível salvar (sem permissão de administrador ou sessão expirada). Entre novamente.')
+    return r[0]
+  },
   async salvarConfig(uid: string, c: Partial<Membro>) {
     const r = ok(await supabase.from('membros').update(c).eq('user_id', uid).select()) as Membro[]
     if (!r.length) throw new Error('Não foi possível salvar (sem permissão ou sessão expirada). Entre novamente.')

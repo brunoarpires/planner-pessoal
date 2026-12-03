@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2 — 03/12/2026
+
+- **Configuração do tempo de espera da notificação** (apenas administradores): em Ajustes, administradores podem configurar por quanto tempo a notificação fica esperando quando o celular está sem internet. Se a internet voltar antes desse tempo, a notificação aparece; se o tempo acabar antes, ela não aparece mais. O padrão continua 15 minutos. Essa configuração é diferente de "Lembrar antes da atividade", que define a antecedência do envio.
+
 ## 1.5.1 — 02/12/2026
 
 - Correção das **notificações no celular**: se o FCM já tiver recusado a inscrição (404/410) e o servidor apagado a linha, o app deixa de regravar o endpoint morto e cria uma inscrição nova (também na primeira abertura após esta versão).
