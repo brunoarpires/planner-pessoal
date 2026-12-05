@@ -1,0 +1,15 @@
+{
+  "pdf_options": {
+    "format": "A4",
+    "margin": {
+      "top": "20mm",
+      "right": "20mm",
+      "bottom": "20mm",
+      "left": "20mm"
+    },
+    "printBackground": true
+  },
+  "stylesheet": "https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.5.0/github-markdown.min.css",
+  "body_class": "markdown-body",
+  "css": "body { padding: 2em; font-size: 11pt; } h1 { page-break-before: always; } h1:first-of-type { page-break-before: avoid; } pre { page-break-inside: avoid; } img { max-width: 100%; } code { background-color: #f6f8fa; padding: 2px 6px; border-radius: 3px; }"
+}

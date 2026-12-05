@@ -6,8 +6,8 @@ O código está aberto (licença MIT) para quem quiser rodar no próprio ambient
 
 ## 📚 Documentação
 
-- **[Guia do Usuário](docs/GUIA-DO-USUARIO.md)** — Como usar o app no dia a dia
-- **[Instalação e Configuração](docs/INSTALACAO.md)** — Como configurar e publicar o app
+- **[Guia do Usuário](docs/GUIA-DO-USUARIO.md)** [(PDF)](docs/GUIA-DO-USUARIO.pdf) — Como usar o app no dia a dia
+- **[Instalação e Configuração](docs/INSTALACAO.md)** [(PDF)](docs/INSTALACAO.pdf) — Como configurar e publicar o app
 
 ---
 
