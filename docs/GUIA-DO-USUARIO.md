@@ -1,80 +1,84 @@
-# Guia do Usuário — Planner Pessoal
+# Guia do Usuário — Planner Diário
 
-Bem-vindo ao Planner Pessoal! Este guia explica como usar o app no dia a dia.
-
-## Sumário
-
-- [Primeira vez no app](#primeira-vez-no-app)
-- [Meu dia](#meu-dia)
-- [Criar uma atividade](#criar-uma-atividade)
-- [Checklist do dia](#checklist-do-dia)
-- [Atividades recorrentes](#atividades-recorrentes)
-- [Compartilhar com a família](#compartilhar-com-a-família)
-- [Ranking do mês](#ranking-do-mês)
-- [Lembretes](#lembretes)
-- [Google Agenda](#google-agenda)
-- [Ajustes](#ajustes)
-- [Avisos](#avisos)
-- [Atualização do app](#atualização-do-app)
+Bem-vindo! Este guia mostra como usar o app no dia a dia.
 
 ---
 
-## Primeira vez no app
+## 1. Primeiro acesso e conta
 
-1. **Criar conta**: Entre com e-mail e senha. Cada pessoa da família precisa da própria conta.
-2. **Criar ou entrar na família**: Quem cria a família vira administrador. Os demais entram com o código ou link de convite.
-3. **Ajustar seu perfil**: Vá em **Ajustes** (ícone de engrenagem) e configure:
-   - Seu nome
-   - Horário de início do dia
-   - Quantas horas tem o seu dia planejado
-   - Horário de fim do dia (quando o app avisa para fechar o checklist)
-   - Quantos minutos antes de cada atividade você quer ser lembrado
+### 1.1. Criar sua conta
 
-Pronto! Agora você pode começar a planejar seu dia.
+1. Abra o app no navegador
+2. Clique em **Criar conta**
+3. Digite seu e-mail
+4. Escolha uma senha
+5. Clique em **Entrar**
 
----
+Pronto! Agora você tem sua conta.
 
-## Meu dia
+### 1.2. Entrar na família
 
-A tela principal mostra a lista de atividades do dia, com horário, duração e categoria de cada uma.
+Logo depois de criar sua conta, você precisa fazer uma das duas coisas:
 
-- **Trocar de dia**: Use as setas **← →** ou clique na data para abrir o calendário.
-- **Adicionar atividade**: Toque no botão **+** (canto inferior direito no celular, ou no topo da lista no computador).
-- **Editar**: Clique na atividade para abrir os detalhes e fazer mudanças.
-- **Apagar**: Na edição, role até o final e toque em **Excluir**.
+**Se você é o primeiro da família:**
 
-Você também vê os eventos importados do Google Agenda (quando conectado), marcados com um ícone diferente.
+1. Clique em **Criar família**
+2. Digite o nome da família
+3. Você vira administrador automaticamente
 
----
+**Se já existe uma família:**
 
-## Criar uma atividade
+1. Peça o código de convite para quem criou a família
+2. Digite o código na tela
+3. Clique em **Entrar**
 
-1. Toque no **+**.
-2. Preencha:
-   - **Título**: Nome da atividade
-   - **Data**: Hoje ou qualquer data futura (não dá para criar no passado)
-   - **Horário**: Hora em que começa
-   - **Duração**: Quanto tempo vai levar (em minutos)
-   - **Categoria**: Escolha uma categoria e, se quiser, uma subcategoria
-   - **Lembrete**: Celular (padrão), E-mail ou Nenhum
-   - **Observação** (opcional): Notas ou detalhes extras
-   - **Recorrência** (opcional): Se a atividade se repete (veja [Atividades recorrentes](#atividades-recorrentes))
-   - **Compartilhar** (opcional): Só para você, família inteira ou pessoas escolhidas
-3. Toque em **Salvar**.
+![Ajustes gerais](screenshots/mobile-ajustes.png)
+*Tela de ajustes onde você configura seu perfil e horários*
 
-A atividade aparece na lista do dia.
+### 1.3. Configurar seu perfil
+
+Depois de entrar na família:
+
+1. Toque no ícone de engrenagem (⚙️) no canto da tela
+2. Configure:
+   - **Nome**: como você quer aparecer
+   - **Início do dia**: que horas começa seu dia (exemplo: 6:00)
+   - **Horas no dia**: quantas horas você planeja por dia (exemplo: 16 horas)
+   - **Fim do dia**: que horas termina (exemplo: 22:00)
+   - **Lembrar antes da atividade**: com quantos minutos de antecedência quer ser avisado
 
 ---
 
-## Checklist do dia
+## 2. Ver o dia e o checklist
 
-No fim do dia, você precisa **fechar o checklist** de cada atividade, dizendo o que aconteceu. Isso libera a pontuação para o ranking mensal.
+### 2.1. Tela do dia
 
-### Como preencher
+A tela principal mostra todas as suas atividades do dia.
 
-1. Toque na atividade.
-2. Role até **Como foi esta atividade?**
-3. Escolha uma das opções:
+Você vê:
+- Que horas cada atividade começa
+- Quanto tempo vai durar
+- A categoria (trabalho, casa, etc.)
+
+![Dia com checklist](screenshots/mobile-dia-checklist.png)
+*Lista de atividades do dia com horários*
+
+**Para trocar de dia:**
+- Use as setas ← → no topo
+- Ou clique na data para abrir o calendário
+
+### 2.2. Fechar o checklist
+
+No fim do dia, você marca o que aconteceu com cada atividade.
+
+**Como fazer:**
+
+1. Toque na atividade
+2. Role a tela até **Como foi esta atividade?**
+3. Escolha uma opção
+
+![Motivos do checklist](screenshots/mobile-motivo-checklist.png)
+*Opções para marcar como foi a atividade*
 
 **Se você fez:**
 - 😄 **Fiz bem** (+15 pontos)
@@ -83,6 +87,9 @@ No fim do dia, você precisa **fechar o checklist** de cada atividade, dizendo o
 - 🙏 **Fiz com ajuda** (+11 pontos)
 - 😐 **Fiz parcialmente** (+10 pontos)
 
+![Motivos de não feito](screenshots/mobile-motivo-nao-feito.png)
+*Opções quando você não conseguiu fazer*
+
 **Se não fez:**
 - 🙈 **Esqueci** (−5 pontos)
 - 😓 **Sem disposição** (−4 pontos)
@@ -90,232 +97,365 @@ No fim do dia, você precisa **fechar o checklist** de cada atividade, dizendo o
 - 🔄 **Mudou o plano** (−2 pontos)
 - ⚡ **Imprevisto ou saúde** (−1 ponto)
 
-4. Se quiser, escreva um comentário livre (opcional).
-5. Toque em **Salvar**.
+4. Se quiser, escreva um comentário
+5. Toque em **Salvar**
 
-### Lembretes de fechamento
-
-30 minutos antes do seu horário de fim do dia (configurado em Ajustes), e novamente no próprio horário, o app avisa se ainda houver atividades pendentes. Mesmo se não fechar na hora, você pode preencher o checklist depois — inclusive de **dias anteriores**. O app não trava o uso.
-
-### Dias anteriores
-
-Se você pulou um dia, vai ver um aviso na aba **Avisos**. Toque nele para ir direto ao dia que precisa ser fechado.
+**Lembretes automáticos:**
+- 30 minutos antes do fim do dia, o app avisa
+- Na hora do fim do dia, avisa de novo
+- Mas você pode fechar depois, sem pressa
 
 ---
 
-## Atividades recorrentes
+## 3. Criar uma atividade
 
-Atividades que se repetem podem ser configuradas ao criar ou editar:
+### 3.1. Passo a passo
 
-- **A cada X horas** (por exemplo, a cada 3 horas)
-- **Diária** (todos os dias)
-- **Semanal** (escolha os dias da semana)
-- **Mensal** (dia específico do mês)
-- **Anual** (mesma data todo ano)
+1. Toque no botão **+** (embaixo na tela do celular)
+2. Preencha os campos:
+   - **Título**: nome da atividade (exemplo: "Estudar")
+   - **Data**: qual dia (pode ser hoje ou futuro)
+   - **Horário**: que horas começa (exemplo: 14:00)
+   - **Duração**: quantos minutos vai levar (exemplo: 60)
+   - **Categoria**: escolha na lista (trabalho, estudo, etc.)
+   - **Lembrete**: celular, e-mail ou nenhum
+3. Toque em **Salvar**
 
-Você também escolhe quando a série termina:
-- **Sem fim** (padrão): continua indefinidamente
-- **Até uma data**: para em um dia específico
-- **Quantidade de ocorrências**: repete X vezes e para
+A atividade aparece na lista do dia.
 
-### Editar ou apagar uma recorrência
-
-Quando você edita ou apaga uma atividade recorrente, o app pergunta:
-
-- **Só esta ocorrência**: muda ou apaga apenas este dia.
-- **Esta e as próximas**: muda todas as ocorrências futuras (inclusive pode mudar a data de toda a série). As ocorrências que já têm checklist preenchido não são apagadas.
+**Importante:** não dá para criar atividade no passado.
 
 ---
 
-## Compartilhar com a família
+## 4. Atividades recorrentes
 
-Ao criar ou editar uma atividade, você pode escolher:
+### 4.1. O que são?
 
-- **Só para você**: Apenas você vê e faz.
-- **Família inteira**: Todos os membros da família recebem uma cópia no próprio dia.
-- **Pessoas escolhidas**: Marque quem participa.
+São atividades que se repetem automaticamente.
 
-### Como funciona
+Exemplos:
+- Reunião toda segunda-feira às 10h
+- Academia de segunda a sexta
+- Pagar conta todo dia 10
 
-- Cada participante vê a atividade **no próprio dia**, respeitando a duração do dia configurada por cada um.
-- **Qualquer participante** pode editar os campos comuns (título, horário, data, observação, duração, categoria), e a mudança aparece para todos.
-- O **checklist e o lembrete** são pessoais (cada um preenche o seu).
-- Apenas **quem criou** pode **apagar a tarefa para todo mundo**. Os outros podem **retirar a própria cópia**.
+![Configuração de recorrência](screenshots/mobile-recorrencia.png)
+*Tela para configurar quando a atividade se repete*
 
----
+### 4.2. Como criar
 
-## Ranking do mês
+Ao criar ou editar uma atividade:
 
-A aba **Mês** mostra o ranking da família com a pontuação de cada pessoa.
+1. Marque a opção **Repetir**
+2. Escolha o tipo:
+   - **A cada X horas**: repete no mesmo dia (exemplo: a cada 3 horas)
+   - **Diária**: todo dia
+   - **Semanal**: dias da semana que você escolher
+   - **Mensal**: mesmo dia todo mês (exemplo: dia 15)
+   - **Anual**: mesma data todo ano
+3. Escolha quando para:
+   - **Sem fim**: continua sempre
+   - **Até uma data**: para num dia específico
+   - **Quantidade**: repete X vezes
 
-- Os pontos vêm do checklist: cada atividade feita ou não feita gera pontos (veja [Checklist do dia](#checklist-do-dia)).
-- O ranking é **mensal**: no começo de cada mês, a pontuação volta a zero.
-- Só aparecem membros da **mesma família**.
+### 4.3. Editar ou apagar
 
-Use o ranking para acompanhar o progresso da família e se motivar!
+Quando você mexe em uma atividade que se repete, o app pergunta:
 
----
-
-## Lembretes
-
-O Planner envia lembretes de **duas formas diferentes**:
-
-### 1. Lembretes no celular (Web Push)
-
-- **Quando**: Antes de cada atividade (na antecedência configurada em Ajustes).
-- **Como ativar**: Vá em **Ajustes** → **Ativar notificações neste aparelho**. O navegador vai pedir permissão.
-- **Importante**: No iPhone, o app precisa estar instalado na tela inicial para as notificações funcionarem.
-
-**Fim do dia**: O app também avisa **30 minutos antes** e **no horário** de fechamento se ainda houver atividades sem checklist.
-
-**Tempo de espera da notificação** (configuração de administrador, disponível a partir da versão 1.5.2):
-- Administradores podem configurar, em **Ajustes** → **Configurações da Família**, por quanto tempo a notificação fica esperando quando o celular está sem internet.
-- Padrão: **15 minutos**.
-- Se a internet voltar antes desse tempo, a notificação aparece; se não voltar, ela é descartada.
-- **Atenção**: Isso é diferente de "Lembrar antes da atividade" (que define a antecedência dos lembretes).
-
-### 2. Lembretes por e-mail (via Google Agenda)
-
-- **Quando**: Antes de cada atividade (na mesma antecedência).
-- **Como ativar**: É preciso conectar o **Google Agenda** (veja abaixo).
-- **Como funciona**: O Planner envia a atividade para a sua Agenda, e o Google manda o lembrete por e-mail (ou popup, conforme sua configuração da Agenda).
-
-### Escolher o canal do lembrete
-
-Ao criar ou editar uma atividade, escolha:
-- **Celular** (padrão): Notificação Web Push
-- **E-mail**: Lembrete via Google Agenda (precisa estar conectado)
-- **Nenhum**: Sem lembrete
+- **Só esta ocorrência**: muda só este dia
+- **Esta e as próximas**: muda hoje e os próximos
 
 ---
 
-## Google Agenda
+## 5. Compartilhar atividades
 
-Você pode conectar sua conta do Google para:
-- **Enviar as atividades** do Planner para a Agenda
-- **Importar os eventos** da Agenda para o Planner (aparecem no dia, mas não dá para editar)
-- **Receber lembretes por e-mail** (via o próprio Google)
+### 5.1. Com quem compartilhar
 
-### Como conectar
+Você pode fazer atividade:
+- **Só para você**: ninguém mais vê
+- **Família inteira**: todos recebem no próprio dia
+- **Pessoas escolhidas**: marca quem participa
 
-1. Vá em **Ajustes**.
-2. Toque em **Conectar Google Agenda**.
-3. Faça login com sua conta Google e autorize o acesso.
+![Atividade compartilhada](screenshots/mobile-compartilhada.png)
+*Escolhendo com quem compartilhar a atividade*
 
-Pronto! O Planner vai sincronizar automaticamente:
+### 5.2. Como funciona
+
+**Quando compartilha:**
+- Cada pessoa vê no próprio dia
+- Respeita o horário de cada um
+- Qualquer um pode editar título, horário e detalhes
+- O checklist é individual (cada um marca o seu)
+
+![Editando atividade compartilhada](screenshots/mobile-edicao-compartilhada.png)
+*Editando uma atividade que é da família toda*
+
+**Para apagar:**
+- Quem criou: apaga para todo mundo
+- Outros: só tiram do próprio dia
+
+---
+
+## 6. Ver o mês e o ranking
+
+### 6.1. Tela do mês
+
+Toque na aba **Mês** para ver:
+- Calendário do mês
+- Dias que você já preencheu o checklist
+- Sua pontuação do mês
+
+![Calendário do mês](screenshots/mobile-mes.png)
+*Calendário mostrando os dias do mês*
+
+### 6.2. Ranking da família
+
+No mesmo lugar, veja quem está ganhando!
+
+![Ranking da família](screenshots/mobile-mes-ranking.png)
+*Ranking mostrando a pontuação de cada pessoa*
+
+**Como funciona:**
+- Pontos vêm do checklist diário
+- Reseta todo começo de mês
+- Só mostra pessoas da mesma família
+
+Use para se motivar e acompanhar o progresso!
+
+---
+
+## 7. Lembretes
+
+O app avisa você de **duas formas**.
+
+### 7.1. No celular
+
+**Para ativar:**
+
+1. Vá em **Ajustes** (⚙️)
+2. Toque em **Ativar notificações neste aparelho**
+3. O navegador vai pedir permissão
+4. Clique em **Permitir**
+
+**No iPhone:** você precisa instalar o app na tela inicial primeiro.
+- Abra no Safari
+- Toque em **Compartilhar** (ícone de quadrado com seta)
+- Escolha **Adicionar à Tela de Início**
+
+**Quando avisa:**
+- Antes de cada atividade (tempo que você configurou)
+- 30 minutos antes do fim do dia
+- Na hora do fim do dia (se tiver checklist pendente)
+
+### 7.2. Por e-mail
+
+**Para ativar:**
+- Precisa conectar o Google Agenda (veja seção 8)
+
+**Como funciona:**
+- O app manda a atividade para sua agenda
+- O Google envia o lembrete por e-mail
+
+**Para escolher:**
+- Ao criar atividade, escolha **E-mail** em vez de **Celular**
+
+---
+
+## 8. Google Agenda
+
+### 8.1. Para que serve?
+
+Conectando o Google Agenda você pode:
+- Ver seus compromissos do Google no app
+- Enviar atividades do app para o Google
+- Receber lembretes por e-mail
+
+![Ajustes do Google Agenda](screenshots/mobile-ajustes-google.png)
+*Opções do Google Agenda nos ajustes*
+
+### 8.2. Como conectar
+
+1. Abra **Ajustes** (⚙️)
+2. Toque em **Conectar Google Agenda**
+3. Faça login com sua conta Google
+4. Autorize o acesso
+
+Pronto! O app sincroniza automaticamente.
+
+**Quando sincroniza:**
 - Quando você abre o app
-- Quando volta para a aba do app
-- Alguns segundos depois de criar ou editar uma atividade
-- Ou quando você toca em **Sincronizar agora** (em Ajustes)
+- Depois de criar ou editar atividade
+- Quando você volta para a aba
+- Ou toque em **Sincronizar agora** em Ajustes
 
-A sincronização importa eventos da Agenda de **hoje até 14 dias à frente**.
+### 8.3. Como desconectar
 
-### Como desconectar
+![Desconectar Google Agenda](screenshots/mobile-desconectar-google.png)
+*Opções para desconectar o Google Agenda*
 
-1. Vá em **Ajustes** → **Google Agenda**.
-2. Toque em **Desconectar**.
+1. Vá em **Ajustes** → **Google Agenda**
+2. Toque em **Desconectar**
 3. Escolha:
-   - **Remover os eventos do Planner e desconectar**: O app apaga os eventos que ele criou na Agenda (seus compromissos pessoais não são mexidos). Você vê o progresso ("X de Y eventos") e, quando terminar, a conta é desconectada.
-   - **Manter os eventos e só desconectar**: Desconecta sem apagar nada.
+   - **Remover os eventos e desconectar**: limpa o Google Agenda
+   - **Só desconectar**: mantém tudo lá
 
-Se a remoção for interrompida ou der erro, a conta permanece conectada e você pode tentar de novo.
+**Eventos órfãos:**
 
-### Eventos órfãos
+Às vezes ficam eventos antigos na agenda. Se aparecer aviso de órfãos:
 
-Às vezes, eventos criados pelo Planner ficam na Agenda mesmo depois de você apagar a atividade correspondente. Esses são os **órfãos**.
-
-Se houver órfãos, aparece uma opção em **Ajustes**:
-- **Revisar e remover eventos órfãos**: Mostra a lista de órfãos (título e data) e pede confirmação antes de remover. Apenas eventos do Planner são mexidos; o restante da sua Agenda não é alterado.
-
----
-
-## Ajustes
-
-Acesse a tela de **Ajustes** (ícone de engrenagem) para configurar:
-
-### Meu dia
-
-- **Nome**: Como você aparece na família e no ranking.
-- **Início do dia**: Horário em que seu dia planejado começa.
-- **Horas no dia**: Duração do dia (de 1 a 24 horas).
-- **Fim do dia**: Horário de fechamento do checklist. O app avisa 30 minutos antes e na hora exata se ainda houver itens pendentes.
-- **Lembrar antes da atividade**: Quantos minutos antes de cada atividade você quer ser lembrado (de 0 a 240).
-
-### Integrações
-
-- **Ativar notificações neste aparelho**: Cadastra este navegador para receber lembretes no celular (Web Push).
-- **Google Agenda**: Conectar, sincronizar, desconectar ou remover órfãos.
-
-### Família (todos veem)
-
-- Lista de participantes, com o horário de fim do dia de cada um.
-
-### Família (só administradores)
-
-- **Convidar**: Compartilhe o código ou link de convite por WhatsApp, e-mail ou outro app.
-- **Gerar novo código**: Troca o código de convite (o anterior deixa de valer).
-- **Gerenciar membros**: Tornar administrador, tirar administrador ou remover um membro. Precisa ter pelo menos um administrador sempre.
-- **Categorias**: Criar, editar ou apagar categorias da família (nome, emoji, cor e subcategorias).
-
-### Configurações da Família (só administradores, v1.5.2+)
-
-- **Tempo de espera da notificação**: Se o celular estiver sem internet, por quanto tempo a notificação espera (padrão: 15 minutos). Se a internet voltar antes, ela aparece; se não, é descartada. É diferente de "Lembrar antes da atividade".
-
-### Aparência
-
-- **Tema**: Claro, escuro ou automático (segue o sistema).
-
-### Sair
-
-- **Sair da conta**: Encerra a sessão neste aparelho.
+1. Vá em **Ajustes**
+2. Toque em **Revisar e remover eventos órfãos**
+3. Veja a lista
+4. Confirme para limpar
 
 ---
 
-## Avisos
+## 9. Ajustes
 
-A aba **Avisos** (ícone de sino, com contador de não lidos) mostra avisos importantes:
+No ícone ⚙️ você encontra todas as configurações.
 
-- **Atualização disponível**: Quando sai uma versão nova do app, com um botão para **Atualizar agora** (veja abaixo).
-- **Checklist não fechado**: Se você tem dias anteriores com atividades pendentes, aparece um aviso com atalho para aquele dia.
-- **Eventos órfãos na Agenda**: Se o app detectar eventos órfãos no Google Agenda, aparece um aviso com link para **Ajustes**.
-- **Erro do Google**: Se a conexão com o Google expirar ou der erro, aparece um aviso pedindo para reconectar.
+![Tela de ajustes completa](screenshots/mobile-ajustes.png)
+*Todas as opções de configuração do app*
 
-Avisos lidos ficam com cor mais clara. O contador mostra quantos avisos novos você tem.
+### 9.1. Meu dia
+
+Configure seu dia:
+- Nome
+- Horário de início
+- Quantas horas dura seu dia
+- Horário de fim
+- Lembretes (minutos de antecedência)
+
+### 9.2. Integrações
+
+- **Notificações**: ativar/desativar
+- **Google Agenda**: conectar ou desconectar
+
+### 9.3. Família
+
+**Todos veem:**
+- Lista de quem está na família
+- Horário de fim do dia de cada um
+
+**Só administradores:**
+- Convidar novos membros
+- Gerar novo código de convite
+- Gerenciar membros (tornar admin, remover)
+- Criar e editar categorias
+- Configurar tempo de espera das notificações
+
+### 9.4. Aparência
+
+Escolha o tema:
+- Claro
+- Escuro
+- Automático (segue o sistema)
+
+### 9.5. Sair
+
+Clique para sair da conta neste aparelho.
 
 ---
 
-## Atualização do app
+## 10. Avisos e atualizações
 
-Quando uma nova versão do Planner é publicada, aparece um aviso na aba **Avisos** com o número da versão e um resumo do que mudou.
+### 10.1. Aba de avisos
 
-### Como atualizar
+Toque no ícone de sino (🔔) para ver avisos importantes.
 
-1. Vá na aba **Avisos**.
-2. Toque em **Atualizar agora**.
-3. O app limpa o cache, instala a versão nova e reinicia.
-4. Seu login e dados **não são apagados**.
+![Lista de avisos](screenshots/mobile-avisos.png)
+*Avisos importantes do app*
 
-Depois de atualizar, o aviso some automaticamente e só volta quando houver uma versão ainda mais nova.
+**O que aparece:**
+- Nova versão disponível
+- Checklist de dias anteriores pendente
+- Eventos órfãos no Google Agenda
+- Erros de conexão com Google
+
+O número no sino mostra quantos avisos novos você tem.
+
+### 10.2. Atualizar o app
+
+Quando sai versão nova:
+
+![Aviso de atualização](screenshots/mobile-aviso-atualizacao.png)
+*Aviso mostrando que tem nova versão*
+
+1. Vá na aba **Avisos**
+2. Veja o que mudou na nova versão
+3. Toque em **Atualizar agora**
+
+![Atualizando](screenshots/mobile-aviso-atualizando.png)
+*Tela mostrando que o app está atualizando*
+
+4. O app atualiza e reinicia sozinho
+5. Seus dados ficam salvos
 
 ---
 
-## Dúvidas frequentes
+## 11. Dúvidas frequentes
 
-**Posso usar o app sem internet?**
-Não. O Planner precisa de conexão e login para funcionar. Não há modo 100% offline.
+### 11.1. Funciona sem internet?
 
-**Posso participar de mais de uma família?**
-Não. Cada conta participa de apenas uma família por vez. Para ter outra, você precisa criar outra conta.
+**Não.** O app precisa de internet e login para funcionar.
 
-**Posso criar atividades no passado?**
-Não. Mas você pode preencher ou corrigir o checklist de dias anteriores.
+### 11.2. Posso estar em mais de uma família?
 
-**Por que o lembrete por e-mail não funciona?**
-Você precisa conectar o **Google Agenda** em Ajustes. O Planner não envia e-mails diretamente; o lembrete vem do Google.
+**Não.** Cada conta participa de apenas uma família.
 
-**As notificações não chegam no meu iPhone. O que fazer?**
-No iPhone, você precisa **instalar o app na tela inicial** (Safari → Compartilhar → Adicionar à Tela de Início) e ativar as notificações. Sem isso, o Web Push não funciona no iOS.
+Para ter outra família, crie outra conta.
+
+### 11.3. Posso criar atividade no passado?
+
+**Não.** Só dá para criar para hoje ou futuro.
+
+Mas você pode fechar o checklist de dias anteriores.
+
+### 11.4. Por que o lembrete por e-mail não funciona?
+
+Você precisa conectar o **Google Agenda** nos ajustes.
+
+O app não manda e-mail sozinho. Quem manda é o Google.
+
+### 11.5. As notificações não chegam no iPhone
+
+**No iPhone você precisa:**
+
+1. Instalar o app na tela inicial
+   - Abra no Safari
+   - Toque em **Compartilhar**
+   - Escolha **Adicionar à Tela de Início**
+2. Depois ativar notificações em Ajustes
+
+Sem instalar na tela inicial, não funciona.
+
+### 11.6. Esqueci de fechar o checklist. E agora?
+
+**Sem problema!** Você pode fechar depois.
+
+O app avisa na aba **Avisos**. Toque no aviso para ir direto naquele dia.
+
+### 11.7. Quem pode apagar atividade compartilhada?
+
+- **Quem criou:** apaga para todo mundo
+- **Outros participantes:** só tiram do próprio dia
+
+### 11.8. Como faço para sair da família?
+
+Peça para um administrador te remover.
+
+Ou saia da conta e crie uma nova para entrar em outra família.
 
 ---
 
-Aproveite o Planner e organize melhor o seu dia! 🎯
+## Pronto para começar!
+
+Agora você já sabe usar o Planner Diário. 🎯
+
+**Dicas finais:**
+- Comece criando poucas atividades
+- Vá criando mais conforme se acostuma
+- Use recorrência para coisas repetidas
+- Compartilhe com a família para todos se ajudarem
+- Feche o checklist todo dia para ganhar pontos
+
+Bom planejamento!
