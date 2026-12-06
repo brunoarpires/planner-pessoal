@@ -3,9 +3,6 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { haNovaVersao, VERSAO_APP } from '../node_modules/.tmp/teste/versao.js'
-
-const raiz = join(dirname(fileURLToPath(import.meta.url)), '..')
-const versaoPackage = JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')).version
 import {
   aplicarAtualizacao,
   buscarVersaoPublicada,
@@ -14,6 +11,9 @@ import {
   iniciarDetector,
   lerInfoVersao,
 } from '../node_modules/.tmp/teste/atualizacao.js'
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), '..')
+const versaoPackage = JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')).version
 
 let n = 0
 const t = (nome, fn) => { const r = fn(); if (r && typeof r.then === 'function') return r.then(() => { n++; console.log('✔', nome) }); n++; console.log('✔', nome) }
