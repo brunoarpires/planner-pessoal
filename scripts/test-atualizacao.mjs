@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { haNovaVersao, VERSAO_APP } from '../node_modules/.tmp/teste/versao.js'
 import {
   aplicarAtualizacao,
@@ -8,6 +11,9 @@ import {
   iniciarDetector,
   lerInfoVersao,
 } from '../node_modules/.tmp/teste/atualizacao.js'
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), '..')
+const versaoPackage = JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf8')).version
 
 let n = 0
 const t = (nome, fn) => { const r = fn(); if (r && typeof r.then === 'function') return r.then(() => { n++; console.log('✔', nome) }); n++; console.log('✔', nome) }
@@ -152,8 +158,8 @@ await t('cenário completo: aviso some após aplicar e só volta com versão mai
   assert.equal(infoParaAviso(instaladaAgora, publicadaAgora).versao, '1.5.1')
 })
 
-await t('VERSAO_APP desta entrega é 1.5.1', () => {
-  assert.equal(VERSAO_APP, '1.5.1')
+await t('VERSAO_APP coincide com a versão do package.json', () => {
+  assert.equal(VERSAO_APP, versaoPackage)
 })
 
 console.log(`\n${n} testes atualizacao ok`)
