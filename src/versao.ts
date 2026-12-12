@@ -1,9 +1,9 @@
 /** Versão instalada nesta build. A cada publicação, atualize a versão e o texto curto de novidades. */
 
-export const VERSAO_APP = '1.5.2'
+export const VERSAO_APP = '1.5.3'
 
 export const NOVIDADES_APP =
-  'Administradores podem configurar por quanto tempo a notificação espera quando o celular está sem internet.'
+  'Atividade compartilhada que se repete agora gera um único aviso para a outra pessoa, em vez de um por data.'
 
 export type InfoVersao = {
   versao: string

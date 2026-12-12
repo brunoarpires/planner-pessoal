@@ -110,6 +110,8 @@ export const api = {
           if (i > 0) { const at = ok(await supabase.from('recorrencias').select('ativo').eq('id', rec.id).maybeSingle()) as { ativo: boolean } | null; if (!at?.ativo) break } // série encerrada no meio: para
           await Promise.all(ok_.slice(i, i + 6).map(umaVez)) // em lotes: bem mais rápido
         }
+        // Série nova: UM aviso por pessoa para a série toda (as ocorrências são criadas sem aviso). Extensões diárias não avisam de novo.
+        if (rec.gerados === 0 && ok_.length) { try { await supabase.rpc('avisar_serie_compartilhada', { p_rec: rec.id }) } catch { /* migration ainda não aplicada: sem aviso */ } }
       }
     }
     return { geradas: lista.length - pulados.length, pulados: [...new Set(pulados)] }
