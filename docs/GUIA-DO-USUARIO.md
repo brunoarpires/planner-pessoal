@@ -245,6 +245,7 @@ O app avisa você de **duas formas**.
 - Antes de cada atividade (tempo que você configurou)
 - 30 minutos antes do fim do dia
 - Na hora do fim do dia (se tiver checklist pendente)
+- Quando alguém compartilha uma atividade com você. Se ela se repete, chega um aviso só, e não um por dia
 
 ### 7.2. Por e-mail
 

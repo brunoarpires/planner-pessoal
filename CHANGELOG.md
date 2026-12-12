@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3 — 12/12/2026
+
+- **Atividade compartilhada que se repete avisa uma vez só.** Antes, cada data gerada da série (até ~60 dias à frente, e mais uma a cada dia) mandava uma notificação "compartilhou ... em DD/MM" para a outra pessoa. Agora a pessoa recebe um único aviso na criação ("Fulano compartilhou "Lavar a louça" (repete diariamente) a partir de DD/MM às HH:MM"), e as datas seguintes entram na agenda sem novo aviso.
+- Atividade compartilhada avulsa (sem repetição) continua avisando como antes.
+- Banco: a migration `20261212100000_aviso_serie_compartilhada.sql` cria `avisar_serie_compartilhada` e faz `criar_compartilhada_rec` não enfileirar aviso por ocorrência. Não altera nem apaga dados existentes.
+
 ## 1.5.2 — 03/12/2026
 
 - **Configuração do tempo de espera da notificação** (apenas administradores): em Ajustes, administradores podem configurar por quanto tempo a notificação fica esperando quando o celular está sem internet. Se a internet voltar antes desse tempo, a notificação aparece; se o tempo acabar antes, ela não aparece mais. O padrão continua 15 minutos. Essa configuração é diferente de "Lembrar antes da atividade", que define a antecedência do envio.

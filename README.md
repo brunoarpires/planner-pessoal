@@ -69,8 +69,9 @@ Veja a **[documentação de instalação](docs/INSTALACAO.md)** para detalhes co
 
 Veja o histórico completo de versões no [CHANGELOG.md](CHANGELOG.md).
 
-**Última versão: v1.5.2 (03/12/2026)**
-- Administradores podem configurar, em Ajustes, por quanto tempo a notificação espera quando o celular está sem internet (padrão: 15 minutos)
+**Última versão: v1.5.3 (12/12/2026)**
+- Atividade compartilhada que se repete avisa a outra pessoa uma vez só (e não uma vez por data)
+- (v1.5.2) Administradores podem configurar, em Ajustes, por quanto tempo a notificação espera quando o celular está sem internet (padrão: 15 minutos)
 
 ---
 
